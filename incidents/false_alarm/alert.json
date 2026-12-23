@@ -1,0 +1,13 @@
+{
+  "id": "alrt-001",
+  "time": "2026-12-20T23:05:00Z",
+  "component": "daily_signups",
+  "signal": "wrong_metric",
+  "metric": "rows",
+  "observed": 9,
+  "expected_range": [
+    27.05,
+    33.06
+  ],
+  "message": "Signups look low"
+}

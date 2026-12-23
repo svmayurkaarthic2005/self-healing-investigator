@@ -1,0 +1,1 @@
+{"id": "chg-001", "time": "2026-12-18T11:00:00Z", "component": "daily_signups", "kind": "config", "summary": "Update the job owner label", "object": "owner", "old_file": null, "new_file": null, "event_id": "evt-401"}

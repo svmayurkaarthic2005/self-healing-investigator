@@ -1,0 +1,120 @@
+"""Name the evidence that is missing, and say whether it could change the answer."""
+import re
+from datetime import timedelta
+
+from .causes import analyze, rank, verdict
+from .evidence import last_good_run
+from .load import ts
+from .triage import observed_run
+
+# One read-only command per source. Printed for the engineer, never executed.
+QUERIES = {
+    "changes": "SELECT * FROM change_history WHERE component = '{c}' "
+               "AND changed_at > '{start}' AND changed_at <= '{end}' ORDER BY changed_at;",
+    "runs": "SELECT * FROM job_runs WHERE component = '{c}' "
+            "AND started_at > '{start}' AND started_at <= '{end}' ORDER BY started_at;",
+    "logs": "gcloud logging read 'labels.component=\"{c}\" AND severity>=WARNING "
+            "AND timestamp>\"{start}\" AND timestamp<=\"{end}\"'",
+}
+
+
+def gaps(coverage, ranked, why_no_replay=None):
+    missing = [f"{source} for {component}: coverage is {status}"
+               for component, sources in coverage.items() for source, status in sorted(sources.items())
+               if status != "complete"]
+    if not ranked:
+        missing.append("no admissible change record or known error pattern upstream of the alert")
+    else:
+        top = ranked[0]
+        if not top["flags"]["error_names_object"]:
+            missing.append(f"no error record names what {top['id']} changed")
+        if top["replay"] == "not_run":
+            missing.append(f"replay of {top['id']} was not run: {why_no_replay or 'no SQL to revert'}")
+    if len(ranked) > 1 and ranked[0]["confidence"] == ranked[1]["confidence"] != "insufficient":
+        missing.append(f"something to separate {ranked[0]['id']} from {ranked[1]['id']}")
+    return missing
+
+
+def cap(level):
+    """An answer with an open gap is never better than medium."""
+    return "medium" if level == "high" else level
+
+
+def query(bundle, component, source):
+    """The command for one gap, windowed from the last good run to the failure."""
+    observed = observed_run(bundle)
+    failed = bundle["alert"]["time"] if source == "logs" or not observed else observed["time"]
+    good = last_good_run(bundle, component, observed)
+    if not good and observed:
+        good = last_good_run(bundle, observed["component"], observed)
+    start = ts(good["time"]) if good else ts(failed) - timedelta(days=7)
+    # the component id comes from bundle data and lands in a command someone will paste
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", component)
+    return QUERIES[source].format(c=safe, start=start.isoformat(), end=ts(failed).isoformat())
+
+
+def outcome(bundle, coverage, result, component, source, case):
+    """Verdict and confidence if the gap turned out as `case`: found, not_found or unavailable."""
+    if case == "unavailable":  # still unknown: it must not count as "nothing happened"
+        return {"verdict": result["verdict"], "confidence": cap(result["level"])}
+
+    seen = {**coverage, component: {**coverage[component], source: "complete"}}
+    found = [{**c, "flags": dict(c["flags"])} for c in result["ranked"]]
+    replays = {c["id"]: c["replay"] for c in found}
+    sim = None
+    if case == "found":
+        sim = {"id": f"sim:{source}:{component}", "source": source, "component": component,
+               "time": bundle["alert"]["time"], "event_id": None, "kind": "simulated", "object": None,
+               "text": "", "simulated": True}
+        changes = [c for c in found if c["type"] == "change"]
+        errors = any(c["flags"]["error_names_object"] for c in found) or \
+            any(r["kind"] == "failed" for r in result["records"])
+        if source == "changes":  # best case: a relevant change that replay would confirm
+            sim["text"] = "a relevant change, assumed to pass replay"
+            found.append({"id": sim["id"], "type": "change", "component": component, "evidence": [sim["id"]],
+                          "flags": {"error_names_object": errors}})
+            replays[sim["id"]] = "confirmed"
+        elif changes:  # an error that names what the leading change touched
+            sim["text"] = f"an error naming what {changes[0]['id']} changed"
+            changes[0]["flags"]["error_names_object"] = True
+        else:  # an error with no change to pin it on
+            sim["text"] = "a relevant error with no change record"
+            found.append({"id": sim["id"], "type": "playbook", "component": component, "evidence": [sim["id"]],
+                          "flags": {"error_names_object": False}})
+
+    name, level, _ = verdict(rank(found, seen, bundle["alert"]["component"], replays))
+    return {"verdict": name, "confidence": level, **({"simulated_record": sim} if sim else {})}
+
+
+def could_not_see(bundle, coverage, result):
+    """Gaps in upstream coverage that could lead to different answers."""
+    rows = []
+    for component, sources in coverage.items():
+        for source in sorted(QUERIES):
+            if sources.get(source, "complete") == "complete":
+                continue
+            outcomes = {case: outcome(bundle, coverage, result, component, source, case)
+                        for case in ("found", "not_found", "unavailable")}
+            if len({(o["verdict"], o["confidence"]) for o in outcomes.values()}) > 1:
+                rows.append({"component": component, "source": source,
+                             "query": query(bundle, component, source), "outcomes": outcomes})
+    return rows
+
+
+def would_change(bundle, records, coverage, result, limit):
+    """Drop each event behind the top candidate, re-run the rules, keep the removals that matter."""
+    if not result["ranked"]:
+        return []
+    top = result["ranked"][0]
+    events = sorted({r["event_id"] for r in records + result["proofs"]
+                     if r["id"] in top["evidence"] and r["event_id"]})
+    before = (limit(result["level"]), top["id"])
+    rows = []
+    for event in events:
+        removed = [r["id"] for r in records if r["event_id"] == event]
+        again = analyze(bundle, [r for r in records if r["event_id"] != event], coverage)
+        new_top = again["ranked"][0]["id"] if again["ranked"] else None
+        if (limit(again["level"]), new_top) != before:
+            rows.append({"removed_event": event, "records_removed": removed,
+                         "new_confidence": limit(again["level"]), "new_top_candidate": new_top})
+    return rows

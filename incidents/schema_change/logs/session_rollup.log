@@ -1,0 +1,2 @@
+2026-12-23T02:00:00Z INFO run started
+2026-12-23T02:00:01Z ERROR Binder Error: Referenced column "user_id" not found in FROM clause!

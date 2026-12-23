@@ -1,0 +1,52 @@
+{
+  "components": [
+    {
+      "id": "orders",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "customers",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "daily_revenue",
+      "type": "job",
+      "depends_on": [
+        "orders",
+        "customers"
+      ],
+      "total_column": "amount"
+    },
+    {
+      "id": "revenue_report",
+      "type": "table",
+      "depends_on": [
+        "daily_revenue"
+      ]
+    }
+  ],
+  "coverage": {
+    "orders": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "customers": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "daily_revenue": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "revenue_report": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

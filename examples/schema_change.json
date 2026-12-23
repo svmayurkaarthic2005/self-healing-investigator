@@ -1,0 +1,329 @@
+{
+  "incident": "schema_change",
+  "verdict": "root_cause_found",
+  "summary": "Verdict: root_cause_found. Confidence: high. The root cause of the incident was found with high confidence. The events_ingest component was identified as the first component involved. The events_ingest component had an error with the object 'user_id' and kind 'schema'.",
+  "summary_source": "model",
+  "summary_evidence": [
+    "log:events_ingest:1",
+    "log:events_ingest:2",
+    "replay:good",
+    "replay:bad",
+    "replay:revert:evt-201"
+  ],
+  "first_component": "events_ingest",
+  "cause_chain": [
+    {
+      "claim": "rows on session_rollup was 0, expected [72.0, 88.0]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-004"
+      ]
+    },
+    {
+      "claim": "events_ingest: Align column names with the customer model",
+      "evidence": [
+        "chg-001",
+        "run-004",
+        "log:session_rollup:2",
+        "replay:good",
+        "replay:bad",
+        "replay:revert:evt-201"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-201",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "events_ingest",
+      "failure_class": null,
+      "description": "Align column names with the customer model",
+      "evidence": [
+        "chg-001",
+        "run-004",
+        "log:session_rollup:2",
+        "replay:good",
+        "replay:bad",
+        "replay:revert:evt-201"
+      ],
+      "flags": {
+        "error_names_object": true
+      },
+      "replay": "confirmed",
+      "confidence": "high"
+    },
+    {
+      "id": "evt-202",
+      "type": "change",
+      "change_id": "chg-002",
+      "component": "session_rollup",
+      "failure_class": null,
+      "description": "Raise the job timeout from 10 to 20 minutes",
+      "evidence": [
+        "chg-002"
+      ],
+      "flags": {
+        "error_names_object": false
+      },
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "high",
+  "missing_evidence": [],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-201",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "insufficient",
+      "new_top_candidate": "evt-202"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "session_rollup": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "events_clean": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "events_ingest": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "events_raw": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "ran",
+    "reason": null,
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {
+      "good": {
+        "run_id": "run-002",
+        "logged": {
+          "rows": 80,
+          "nulls": {},
+          "total": 80.0
+        },
+        "replayed": {
+          "rows": 80,
+          "nulls": {},
+          "total": 80.0
+        },
+        "match": true,
+        "differences": [],
+        "id": "replay:good"
+      },
+      "bad": {
+        "run_id": "run-004",
+        "logged": {
+          "error": {
+            "category": "schema",
+            "column": "user_id"
+          }
+        },
+        "replayed": {
+          "error": {
+            "category": "schema",
+            "column": "user_id",
+            "text": "Binder Error: Referenced column \"user_id\" not found in FROM clause!"
+          }
+        },
+        "match": true,
+        "differences": [],
+        "id": "replay:bad"
+      }
+    },
+    "reverts": [
+      {
+        "candidate": "evt-201",
+        "status": "confirmed",
+        "reason": null,
+        "replayed": {
+          "rows": 80,
+          "nulls": {},
+          "total": 80.0
+        },
+        "expected_range": [
+          72.0,
+          88.0
+        ],
+        "id": "replay:revert:evt-201"
+      },
+      {
+        "candidate": "evt-202",
+        "status": "not_run",
+        "reason": "this candidate has no SQL to revert",
+        "replayed": null
+      }
+    ]
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "session_rollup",
+      "time": "2026-12-23T02:00:05Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "session_rollup failed: rows observed 0, expected [72.0, 88.0]"
+    },
+    {
+      "id": "log:events_raw:1",
+      "source": "logs",
+      "component": "events_raw",
+      "time": "2026-12-23T00:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "files landed"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "events_ingest",
+      "time": "2026-12-23T00:30:00Z",
+      "event_id": "evt-201",
+      "kind": "schema",
+      "object": "user_id",
+      "text": "Align column names with the customer model"
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "session_rollup",
+      "time": "2026-12-23T00:45:00Z",
+      "event_id": "evt-202",
+      "kind": "config",
+      "object": "timeout_minutes",
+      "text": "Raise the job timeout from 10 to 20 minutes"
+    },
+    {
+      "id": "log:events_ingest:1",
+      "source": "logs",
+      "component": "events_ingest",
+      "time": "2026-12-23T01:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-003",
+      "source": "runs",
+      "component": "events_ingest",
+      "time": "2026-12-23T01:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=500 total=500.0 nulls={}"
+    },
+    {
+      "id": "log:events_clean:1",
+      "source": "logs",
+      "component": "events_clean",
+      "time": "2026-12-23T01:00:05Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "table replaced"
+    },
+    {
+      "id": "log:events_ingest:2",
+      "source": "logs",
+      "component": "events_ingest",
+      "time": "2026-12-23T01:00:05Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "wrote events_clean"
+    },
+    {
+      "id": "log:session_rollup:1",
+      "source": "logs",
+      "component": "session_rollup",
+      "time": "2026-12-23T02:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-004",
+      "source": "runs",
+      "component": "session_rollup",
+      "time": "2026-12-23T02:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": "user_id",
+      "text": "status=failed rows=0 total=0.0 nulls={} error=schema: Binder Error: Referenced column \"user_id\" not found in FROM clause!"
+    },
+    {
+      "id": "log:session_rollup:2",
+      "source": "logs",
+      "component": "session_rollup",
+      "time": "2026-12-23T02:00:01Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "Binder Error: Referenced column \"user_id\" not found in FROM clause!"
+    },
+    {
+      "id": "replay:good",
+      "source": "replay",
+      "component": "session_rollup",
+      "time": "2026-12-23T02:00:00Z",
+      "event_id": null,
+      "kind": "baseline_match",
+      "object": null,
+      "text": "good baseline matches run-002: {\"rows\": 80, \"nulls\": {}, \"total\": 80.0}"
+    },
+    {
+      "id": "replay:bad",
+      "source": "replay",
+      "component": "session_rollup",
+      "time": "2026-12-23T02:00:00Z",
+      "event_id": null,
+      "kind": "baseline_match",
+      "object": null,
+      "text": "bad baseline matches run-004: {\"error\": {\"category\": \"schema\", \"column\": \"user_id\", \"text\": \"Binder Error: Referenced column \\\"user_id\\\" not found in FROM clause!\"}}"
+    },
+    {
+      "id": "replay:revert:evt-201",
+      "source": "replay",
+      "component": "session_rollup",
+      "time": "2026-12-23T02:00:00Z",
+      "event_id": "evt-201",
+      "kind": "confirmed",
+      "object": null,
+      "text": "reverting only evt-201 gives {\"rows\": 80, \"nulls\": {}, \"total\": 80.0}; expected rows in [72.0, 88.0]"
+    }
+  ],
+  "proposed_change": {
+    "description": "Revert or correct change chg-001 on events_ingest (Align column names with the customer model).",
+    "status": "not_applied",
+    "risk": "Reverting may break anything that already relies on the change.",
+    "validation_steps": [
+      "Review the diff of chg-001 with its owner.",
+      "Re-run the affected components on a non-production copy.",
+      "Confirm the alert metric is back inside its expected range."
+    ],
+    "rollback": "Re-apply change chg-001 if the revert does not clear the alert."
+  },
+  "masked_counts": {},
+  "decision": null
+}

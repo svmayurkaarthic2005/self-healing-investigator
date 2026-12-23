@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T00:30:00Z", "component": "events_ingest", "kind": "schema", "summary": "Align column names with the customer model", "object": "user_id", "old_file": "sql/events_ingest_old.sql", "new_file": "sql/events_ingest_new.sql", "event_id": "evt-201"}
+{"id": "chg-002", "time": "2026-12-23T00:45:00Z", "component": "session_rollup", "kind": "config", "summary": "Raise the job timeout from 10 to 20 minutes", "object": "timeout_minutes", "old_file": null, "new_file": null, "event_id": "evt-202"}

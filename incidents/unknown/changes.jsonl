@@ -1,0 +1,1 @@
+{"id": "chg-001", "time": "2026-12-21T10:00:00Z", "component": "sales_convert", "kind": "config", "summary": "Rename the job's alert channel", "object": "alert_channel", "old_file": null, "new_file": null, "event_id": "evt-301"}

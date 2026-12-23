@@ -1,0 +1,152 @@
+{
+  "incident": "false_alarm",
+  "verdict": "false_alarm",
+  "summary": "Alert alrt-001 on daily_signups is a false alarm: the observed value is within the spread of earlier runs on the same weekday.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-028",
+    "run-007",
+    "run-014",
+    "run-021"
+  ],
+  "first_component": null,
+  "cause_chain": [
+    {
+      "claim": "rows on daily_signups was 9, expected [27.05, 33.06]; the observed value is within the spread of earlier runs on the same weekday.",
+      "evidence": [
+        "alrt-001",
+        "run-028",
+        "run-007",
+        "run-014",
+        "run-021"
+      ]
+    }
+  ],
+  "candidates": [],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [],
+  "what_would_change_the_answer": [],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "daily_signups": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "signups": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "false alarm",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "daily_signups",
+      "time": "2026-12-20T23:05:00Z",
+      "event_id": null,
+      "kind": "wrong_metric",
+      "object": "rows",
+      "text": "Signups look low: rows observed 9, expected [27.05, 33.06]"
+    },
+    {
+      "id": "run-027",
+      "source": "runs",
+      "component": "daily_signups",
+      "time": "2026-12-19T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=10 total=10.0 nulls={}"
+    },
+    {
+      "id": "log:signups:1",
+      "source": "logs",
+      "component": "signups",
+      "time": "2026-12-20T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:daily_signups:1",
+      "source": "logs",
+      "component": "daily_signups",
+      "time": "2026-12-20T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-028",
+      "source": "runs",
+      "component": "daily_signups",
+      "time": "2026-12-20T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=9 total=9.0 nulls={}"
+    },
+    {
+      "id": "log:daily_signups:2",
+      "source": "logs",
+      "component": "daily_signups",
+      "time": "2026-12-20T23:00:03Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run finished rows=9"
+    },
+    {
+      "id": "run-007",
+      "source": "runs",
+      "component": "daily_signups",
+      "time": "2026-11-29T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=11 total=11.0 nulls={}"
+    },
+    {
+      "id": "run-014",
+      "source": "runs",
+      "component": "daily_signups",
+      "time": "2026-12-06T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=9 total=9.0 nulls={}"
+    },
+    {
+      "id": "run-021",
+      "source": "runs",
+      "component": "daily_signups",
+      "time": "2026-12-13T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=11 total=11.0 nulls={}"
+    }
+  ],
+  "proposed_change": {
+    "description": "No change: the signal is a false alarm.",
+    "status": "not_applied",
+    "risk": "none",
+    "validation_steps": [],
+    "rollback": "not applicable"
+  },
+  "masked_counts": {},
+  "decision": null
+}

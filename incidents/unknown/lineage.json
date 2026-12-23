@@ -1,0 +1,63 @@
+{
+  "components": [
+    {
+      "id": "rates_api",
+      "type": "api",
+      "depends_on": []
+    },
+    {
+      "id": "fx_load",
+      "type": "job",
+      "depends_on": [
+        "rates_api"
+      ]
+    },
+    {
+      "id": "fx_rates",
+      "type": "table",
+      "depends_on": [
+        "fx_load"
+      ]
+    },
+    {
+      "id": "sales",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "sales_convert",
+      "type": "job",
+      "depends_on": [
+        "sales",
+        "fx_rates"
+      ]
+    }
+  ],
+  "coverage": {
+    "rates_api": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "fx_load": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "missing"
+    },
+    "fx_rates": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "sales": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "sales_convert": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

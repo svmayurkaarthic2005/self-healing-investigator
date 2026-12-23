@@ -1,0 +1,52 @@
+{
+  "components": [
+    {
+      "id": "events_raw",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "events_ingest",
+      "type": "job",
+      "depends_on": [
+        "events_raw"
+      ]
+    },
+    {
+      "id": "events_clean",
+      "type": "table",
+      "depends_on": [
+        "events_ingest"
+      ]
+    },
+    {
+      "id": "session_rollup",
+      "type": "job",
+      "depends_on": [
+        "events_clean"
+      ]
+    }
+  ],
+  "coverage": {
+    "events_raw": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "events_ingest": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "events_clean": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "session_rollup": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

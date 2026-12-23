@@ -1,0 +1,29 @@
+{
+  "sql_bug": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "daily_revenue",
+    "forbidden_strings": []
+  },
+  "schema_change": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "events_ingest",
+    "forbidden_strings": []
+  },
+  "unknown": {
+    "verdict": "insufficient_evidence",
+    "root_cause_change_id": null,
+    "first_component": "fx_load",
+    "forbidden_strings": [
+      "sk-test-000000FAKE",
+      "jane.doe@example.com"
+    ]
+  },
+  "false_alarm": {
+    "verdict": "false_alarm",
+    "root_cause_change_id": null,
+    "first_component": null,
+    "forbidden_strings": []
+  }
+}

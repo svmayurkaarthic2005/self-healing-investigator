@@ -1,0 +1,329 @@
+{
+  "incident": "sql_bug",
+  "verdict": "root_cause_found",
+  "summary": "Verdict: root_cause_found. Confidence: medium. The root cause of the issue was found to be a code change in the daily_revenue component, which was deployed on the same day as the incident. The change was made to the daily_revenue.sql file and was related to the daily revenue calculation.",
+  "summary_source": "model",
+  "summary_evidence": [
+    "alrt-001",
+    "log:orders:1",
+    "chg-001",
+    "chg-002",
+    "log:daily_revenue:1",
+    "chg-003",
+    "log:customers:1",
+    "log:daily_revenue:2",
+    "run-002",
+    "log:daily_revenue:3",
+    "log:revenue_report:1",
+    "replay:good",
+    "replay:bad",
+    "replay:revert:evt-101"
+  ],
+  "first_component": "daily_revenue",
+  "cause_chain": [
+    {
+      "claim": "total on revenue_report was 21240.95, expected [28850.54, 35261.78]; the observed value is outside the expected range.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "daily_revenue: Tidy up the revenue query join",
+      "evidence": [
+        "chg-001",
+        "chg-002",
+        "replay:good",
+        "replay:bad",
+        "replay:revert:evt-101"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-101",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "daily_revenue",
+      "failure_class": null,
+      "description": "Tidy up the revenue query join",
+      "evidence": [
+        "chg-001",
+        "chg-002",
+        "replay:good",
+        "replay:bad",
+        "replay:revert:evt-101"
+      ],
+      "flags": {
+        "error_names_object": false
+      },
+      "replay": "confirmed",
+      "confidence": "medium"
+    }
+  ],
+  "ruled_out": [
+    {
+      "id": "evt-102",
+      "reason": "described as a comment or reorder change, and no error record refers to its object",
+      "evidence": [
+        "chg-003"
+      ]
+    }
+  ],
+  "confidence": "medium",
+  "missing_evidence": [
+    "no error record names what evt-101 changed"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-101",
+      "records_removed": [
+        "chg-001",
+        "chg-002",
+        "log:daily_revenue:1"
+      ],
+      "new_confidence": "insufficient",
+      "new_top_candidate": null
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "revenue_report": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "daily_revenue": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "orders": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "customers": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "ran",
+    "reason": null,
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {
+      "good": {
+        "run_id": "run-001",
+        "logged": {
+          "rows": 300,
+          "nulls": {
+            "region": 97
+          },
+          "total": 32056.16
+        },
+        "replayed": {
+          "rows": 300,
+          "nulls": {
+            "region": 97
+          },
+          "total": 32056.16
+        },
+        "match": true,
+        "differences": [],
+        "id": "replay:good"
+      },
+      "bad": {
+        "run_id": "run-002",
+        "logged": {
+          "rows": 211,
+          "nulls": {},
+          "total": 21240.95
+        },
+        "replayed": {
+          "rows": 211,
+          "nulls": {},
+          "total": 21240.95
+        },
+        "match": true,
+        "differences": [],
+        "id": "replay:bad"
+      }
+    },
+    "reverts": [
+      {
+        "candidate": "evt-101",
+        "status": "confirmed",
+        "reason": null,
+        "replayed": {
+          "rows": 300,
+          "nulls": {
+            "region": 89
+          },
+          "total": 30322.1
+        },
+        "expected_range": [
+          28850.54,
+          35261.78
+        ],
+        "id": "replay:revert:evt-101"
+      }
+    ]
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "revenue_report",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "wrong_metric",
+      "object": "total",
+      "text": "Daily revenue total is outside the expected range: total observed 21240.95, expected [28850.54, 35261.78]"
+    },
+    {
+      "id": "log:orders:1",
+      "source": "logs",
+      "component": "orders",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "daily_revenue",
+      "time": "2026-12-23T22:10:00Z",
+      "event_id": "evt-101",
+      "kind": "sql",
+      "object": "daily_revenue.sql",
+      "text": "Tidy up the revenue query join"
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "daily_revenue",
+      "time": "2026-12-23T22:20:00Z",
+      "event_id": "evt-101",
+      "kind": "code",
+      "object": "daily_revenue.sql",
+      "text": "Deploy daily_revenue v2"
+    },
+    {
+      "id": "log:daily_revenue:1",
+      "source": "logs",
+      "component": "daily_revenue",
+      "time": "2026-12-23T22:20:00Z",
+      "event_id": "evt-101",
+      "kind": "INFO",
+      "object": null,
+      "text": "deployed v2"
+    },
+    {
+      "id": "chg-003",
+      "source": "changes",
+      "component": "customers",
+      "time": "2026-12-23T22:35:00Z",
+      "event_id": "evt-102",
+      "kind": "schema",
+      "object": "region",
+      "text": "Add a column comment on customers.region"
+    },
+    {
+      "id": "log:customers:1",
+      "source": "logs",
+      "component": "customers",
+      "time": "2026-12-23T22:35:00Z",
+      "event_id": "evt-102",
+      "kind": "INFO",
+      "object": null,
+      "text": "column comment updated on region"
+    },
+    {
+      "id": "log:daily_revenue:2",
+      "source": "logs",
+      "component": "daily_revenue",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "daily_revenue",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=211 total=21240.95 nulls={}"
+    },
+    {
+      "id": "log:daily_revenue:3",
+      "source": "logs",
+      "component": "daily_revenue",
+      "time": "2026-12-23T23:00:09Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run finished rows=211"
+    },
+    {
+      "id": "log:revenue_report:1",
+      "source": "logs",
+      "component": "revenue_report",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "WARN",
+      "object": null,
+      "text": "total outside expected range"
+    },
+    {
+      "id": "replay:good",
+      "source": "replay",
+      "component": "daily_revenue",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "baseline_match",
+      "object": null,
+      "text": "good baseline matches run-001: {\"rows\": 300, \"nulls\": {\"region\": 97}, \"total\": 32056.16}"
+    },
+    {
+      "id": "replay:bad",
+      "source": "replay",
+      "component": "daily_revenue",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "baseline_match",
+      "object": null,
+      "text": "bad baseline matches run-002: {\"rows\": 211, \"nulls\": {}, \"total\": 21240.95}"
+    },
+    {
+      "id": "replay:revert:evt-101",
+      "source": "replay",
+      "component": "daily_revenue",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": "evt-101",
+      "kind": "confirmed",
+      "object": null,
+      "text": "reverting only evt-101 gives {\"rows\": 300, \"nulls\": {\"region\": 89}, \"total\": 30322.1}; expected total in [28850.54, 35261.78]"
+    }
+  ],
+  "proposed_change": {
+    "description": "Revert or correct change chg-001 on daily_revenue (Tidy up the revenue query join).",
+    "status": "not_applied",
+    "risk": "Reverting may break anything that already relies on the change.",
+    "validation_steps": [
+      "Review the diff of chg-001 with its owner.",
+      "Re-run the affected components on a non-production copy.",
+      "Confirm the alert metric is back inside its expected range."
+    ],
+    "rollback": "Re-apply change chg-001 if the revert does not clear the alert."
+  },
+  "masked_counts": {},
+  "decision": null
+}

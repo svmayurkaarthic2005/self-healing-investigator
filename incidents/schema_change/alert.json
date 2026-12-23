@@ -1,0 +1,13 @@
+{
+  "id": "alrt-001",
+  "time": "2026-12-23T02:00:05Z",
+  "component": "session_rollup",
+  "signal": "job_failed",
+  "metric": "rows",
+  "observed": 0,
+  "expected_range": [
+    72.0,
+    88.0
+  ],
+  "message": "session_rollup failed"
+}

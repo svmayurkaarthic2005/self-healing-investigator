@@ -1,0 +1,3 @@
+{"id": "chg-001", "time": "2026-12-23T22:10:00Z", "component": "daily_revenue", "kind": "sql", "summary": "Tidy up the revenue query join", "object": "daily_revenue.sql", "old_file": "sql/daily_revenue_old.sql", "new_file": "sql/daily_revenue_new.sql", "event_id": "evt-101"}
+{"id": "chg-002", "time": "2026-12-23T22:20:00Z", "component": "daily_revenue", "kind": "code", "summary": "Deploy daily_revenue v2", "object": "daily_revenue.sql", "old_file": null, "new_file": null, "event_id": "evt-101"}
+{"id": "chg-003", "time": "2026-12-23T22:35:00Z", "component": "customers", "kind": "schema", "summary": "Add a column comment on customers.region", "object": "region", "old_file": null, "new_file": null, "event_id": "evt-102"}

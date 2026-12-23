@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "id": "signups",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "daily_signups",
+      "type": "job",
+      "depends_on": [
+        "signups"
+      ]
+    }
+  ],
+  "coverage": {
+    "signups": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "daily_signups": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

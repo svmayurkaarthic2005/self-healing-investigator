@@ -95,6 +95,7 @@ def check_confidence():
     assert confidence(named, full, "not_run") == "medium"
     assert confidence(bare, full, "confirmed") == "medium"
     assert confidence(bare, full, "not_run") == "insufficient"
+    assert confidence({**bare, "direct_error": True}, full, "not_run") == "medium"
 
 
 def check_rules():

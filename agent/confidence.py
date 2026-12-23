@@ -12,6 +12,7 @@ def confidence(flags: dict, coverage: dict, replay: str) -> str:
     confirmed = replay == "confirmed"
     if named and confirmed:
         return "medium" if "missing" in coverage.values() else "high"
-    if named or confirmed:
+    # the failed run and a log both show the same external error: enough for medium, never high
+    if named or confirmed or flags.get("direct_error"):
         return "medium"
     return "insufficient"  # time and lineage only

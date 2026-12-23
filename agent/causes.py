@@ -88,7 +88,8 @@ def candidates(bundle, records):
     for (name, component), ids in standalone.items():
         found.append({"id": f"{name}:{component}", "type": "playbook", "change_id": None, "component": component,
                       "failure_class": name, "description": f"{name} errors with no change record", "evidence": ids,
-                      "flags": {"error_names_object": False}})
+                      "flags": {"error_names_object": False,
+                                "direct_error": {"runs", "logs"} <= {r["source"] for r in errors if r["id"] in ids}}})
 
     return found, ruled_out
 

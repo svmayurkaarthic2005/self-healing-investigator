@@ -54,13 +54,14 @@ It has no tools. It may reorder candidates of equal confidence and word the summ
 | replay refuted | insufficient |
 | an error names the changed object, and replay confirmed | high |
 | one of the two | medium |
+| no change record, but a failed run and a log show the same external error | medium |
 | time and lineage only | insufficient |
 
 A `missing` source that the claim needs caps the result at medium, and so does any listed unseen gap. A tie at
 the top gives `insufficient_evidence` with both candidates listed. A false alarm is reported as medium.
 
-Consequence: a failure with no change record (a plain `403`) stays `insufficient`, because no object changed and
-there is nothing to replay.
+A failure with no change record (a `403` seen in both the failed run and a log) reaches `medium`, never `high`,
+because no object changed and there is nothing to replay. With only one of the two it stays `insufficient`.
 
 ## Replay protocol
 

@@ -3,7 +3,7 @@
 ## What it does
 
 It takes one abnormal signal from a data platform (a failed job or a wrong number).
-It gathers runs, changes, logs and lineage upstream of that signal, and masks secrets as it reads them.
+It gathers runs, changes, logs and lineage upstream of that signal, and masks the secrets it recognises as it reads them.
 Code rules decide what caused it and how sure they are, re-running the job's SQL on sample data where it can.
 It says what it could not check and what an engineer should look at.
 It writes a report to approve or reject. It reads only and never applies a fix.
@@ -119,5 +119,10 @@ How to read this honestly:
 - Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.
 - Not tested on a real platform.
 - The model's summary can state wrong details. The verdict, confidence and claims come from code.
+- Masking works by pattern. It covers common ways of writing a secret, not every possible one.
+- A real failure can be reported as a false alarm when earlier runs on the same day had the same wrong value.
+- A reverted change is confirmed when the alerted number is back in range. The rest of the output is not checked.
+
+The other known ways it can go wrong are listed under "Failure cases" in [DESIGN.md](DESIGN.md).
 
 More: [DESIGN.md](DESIGN.md), [USAGE.md](USAGE.md), [SPEC.md](SPEC.md).

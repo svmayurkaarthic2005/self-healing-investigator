@@ -97,7 +97,7 @@ replay. Simulated records are marked `simulated: true` and never appear in the e
 | Hostile text in the page | Every string HTML-escaped; no scripts or external links |
 | Data leaving the machine | Model requests go to localhost with proxies disabled |
 
-Known holes: masking is a pattern list, so a bare secret with no known prefix or `name=` gets through. CSV cells
+Known holes: masking is a pattern list, so a bare secret with no known prefix, `name=` or `name:` gets through. CSV cells
 are loaded unmasked for replay, and only counts, totals, column names and masked errors leave it. Replay has no
 run-time limit.
 

@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .mask import mask
+from .mask import NAMES, SQL_COMMENT, SQL_LITERAL, mask, mask_sql
 
 SOURCES = ("logs", "runs", "changes")
 
@@ -21,8 +21,16 @@ def _clean(value, counts):
     if isinstance(value, list):
         return [_clean(v, counts) for v in value]
     if isinstance(value, dict):
-        return {_clean(k, counts): _clean(v, counts) for k, v in value.items()}
+        return {_clean(k, counts): _field(k, v, counts) for k, v in value.items()}
     return value
+
+
+def _field(name, value, counts):
+    for kind, names in NAMES.items():
+        if value and isinstance(value, str) and re.fullmatch(names, str(name), re.I):
+            counts[kind] = counts.get(kind, 0) + 1
+            return f"[MASKED:{kind}]"
+    return _clean(value, counts)
 
 
 def _read(path):
@@ -30,8 +38,9 @@ def _read(path):
 
 
 def _code(sql):
-    """SQL with comments and spacing removed."""
-    return " ".join(re.sub(r"--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S).split())
+    """The SQL's tokens without comments; what is inside quotes is compared exactly."""
+    found = re.finditer(rf"{SQL_LITERAL}|{SQL_COMMENT}|\w+|[^\w\s]", sql, flags=re.S)
+    return [m.group() for m in found if not m.group().startswith(("--", "/*"))]
 
 
 def load(folder):
@@ -50,7 +59,7 @@ def load(folder):
     for path in sorted((folder / "sql").glob("*.sql")):
         if path.resolve().is_relative_to(folder):  # never follow a path out of the bundle
             raw = _read(path)
-            sql[path.relative_to(folder).as_posix()] = (raw, mask(raw, counts, code=True))
+            sql[path.relative_to(folder).as_posix()] = (raw, mask_sql(raw, counts))
     for change in changes:
         old, new = sql.get(change.get("old_file")), sql.get(change.get("new_file"))
         if old and new:

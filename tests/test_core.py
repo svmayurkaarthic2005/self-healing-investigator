@@ -15,7 +15,8 @@ from agent.causes import harmless_reason, verdict  # noqa: E402
 from agent.confidence import confidence  # noqa: E402
 from agent.gaps import query  # noqa: E402
 from agent.load import load  # noqa: E402
-from agent.mask import mask  # noqa: E402
+from agent.load import _clean, _code  # noqa: E402
+from agent.mask import mask, mask_sql  # noqa: E402
 from agent.triage import triage  # noqa: E402
 from run import baseline, investigate  # noqa: E402
 from score import classify  # noqa: E402
@@ -103,7 +104,7 @@ def check_rules():
                             "same_code": False}) is None, "a summary must not hide a real diff"
     assert harmless_reason({"kind": "sql", "summary": "x", "same_code": True})
     join = "ON a.customer_key = c.customer_key AND t.token = 'hunter2'"
-    assert mask(join, code=True) == "ON a.customer_key = c.customer_key AND t.token = [MASKED:token]"
+    assert mask(join, code=True) == "ON a.customer_key = c.customer_key AND t.token = '[MASKED:token]'"
     tie = [{"confidence": "medium"}, {"confidence": "medium"}]
     assert verdict(tie)[0] == "insufficient_evidence"
     for ids in ([], ["nope"]):
@@ -291,8 +292,23 @@ def check_baseline_and_score():
     assert classify(want, None, None, events) == "no_answer"
 
 
+def check_secrets_and_quoted_sql():
+    """Every way of writing a secret is masked; a change inside quotes is not "only comments"."""
+    for text in ("secret=Fake1", "password: Fake1", '{"password": "Fake1"}', "api_key: Fake1", "pwd='ab''Fake1'"):
+        assert "Fake1" not in mask(text), text
+    assert mask("primary key: customer_id") == "primary key: customer_id"
+    for sql in ("SELECT 'password=Fake1'", "SELECT 1 -- password = Fake1", "SELECT 1 WHERE password = 'ab''Fake1'",
+                "SELECT $$token=Fake1$$", r"SELECT E'it\'s secret=Fake1'"):
+        assert "Fake1" not in mask_sql(sql), mask_sql(sql)
+    assert mask_sql("WHERE token = 'x' AND a_key = b.a_key") == "WHERE token = '[MASKED:token]' AND a_key = b.a_key"
+    assert _clean({"Password": "Fake1", "note": "ok"}, {}) == {"Password": "[MASKED:password]", "note": "ok"}
+    for old, new in (("'a--1'", "'a--2'"), ("$$--1$$", "$$--2$$"), (r"E'a\'--1'", r"E'a\'--2'")):
+        assert _code(f"SELECT {old}") != _code(f"SELECT {new}"), old
+    assert _code("SELECT a=1 -- why\nFROM t") == _code("SELECT a = 1 /* other */ FROM t")
+
+
 if __name__ == "__main__":
-    for check in (check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
+    for check in (check_secrets_and_quoted_sql, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,
                   check_triage, check_baseline_and_score):

@@ -23,6 +23,13 @@ def proposal(verdict, winner):
                        else "No change proposed until the missing evidence is collected.")
         return {"description": description, "status": "not_applied", "risk": "none",
                 "validation_steps": [], "rollback": "not applicable"}
+    if not winner["change_id"]:  # errors with no change record: nothing to revert
+        return {"description": f"Investigate the {winner['failure_class']} errors on {winner['component']}; "
+                               "there is no change record to revert.",
+                "status": "not_applied", "risk": "none",
+                "validation_steps": ["Read the cited error records with the owner of the component.",
+                                     "Confirm the alert metric is back inside its expected range."],
+                "rollback": "not applicable"}
     target = f"{winner['change_id']} on {winner['component']}"
     return {"description": f"Revert or correct change {target} ({winner['description']}).",
             "status": "not_applied",

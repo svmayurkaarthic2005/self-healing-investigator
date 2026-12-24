@@ -46,7 +46,8 @@ It has no tools. It may reorder candidates of equal confidence and word the summ
   files exist, they decide this, not the commit summary. Text inside quotes is compared exactly, and where block
   comments nest only identical files count as the same code. Without both files the summary decides: one that says
   comment or reorder counts as no effect.
-- Only failed runs and ERROR, WARN, CRITICAL or FATAL lines can name a changed object. Errors with no change record become
+- Only failed runs and ERROR, WARN, CRITICAL or FATAL lines can name a changed object, and only
+  from the changed component or one that depends on it. Errors with no change record become
   playbook candidates (permission, rate limit, timeout, unavailable, resource exhaustion, or generic).
 
 ## Confidence rules
@@ -130,6 +131,8 @@ it. Replay has no run-time limit.
 - **Runs need to record the alerted metric.** Without it no earlier run counts as good where the signal appears,
   and replay is skipped.
 - **Echo matching uses equal timestamps.** Real log lines and change records rarely match to the second.
+- **The run behind an alert is guessed.** It is the nearest upstream run that failed or shows the alerted value, so
+  a healthy job with the same number can be picked and the real change left out of the evidence.
 - **Two unrelated errors can look like one.** The failed run and the log line are matched by error class and
   component, not by the resource they name. A 403 from one service and a permission error from another, on the
   same job, still reach medium.

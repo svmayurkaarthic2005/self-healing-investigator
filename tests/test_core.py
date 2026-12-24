@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 from make_incidents import FAKE_EMAIL, FAKE_KEY, build  # noqa: E402
 
 from agent import evidence, model, replay, report  # noqa: E402
-from agent.causes import harmless_reason, verdict  # noqa: E402
+from agent.causes import candidates, harmless_reason, verdict  # noqa: E402
 from agent.confidence import confidence  # noqa: E402
 from agent.gaps import query  # noqa: E402
 from agent.load import load  # noqa: E402
@@ -363,8 +363,22 @@ def check_replay_total():
     assert replay.differences(logged, {**logged, "total": 100.004})
 
 
+def check_error_correlation():
+    """An unrelated component's error does not support a change; with no change record nothing is "reverted"."""
+    parts = {"src": {"depends_on": []}, "other": {"depends_on": []}, "sink": {"depends_on": ["src", "other"]}}
+    change = {"id": "c1", "time": "t", "component": "src", "kind": "schema", "summary": "drop", "object": "customer_id"}
+    for where, counts in (("src", True), ("sink", True), ("other", False)):
+        records = [{"id": "c1", "source": "changes", "component": "src"},
+                   {"id": "e1", "source": "logs", "component": where, "kind": "ERROR", "text": "customer_id missing"}]
+        found, _ = candidates({"components": parts, "changes": [change]}, records)
+        assert found[0]["flags"]["error_names_object"] is counts, where
+    winner = {"change_id": None, "component": "src", "failure_class": "api_rate_limit", "description": "x"}
+    got = report.proposal("root_cause_found", winner)
+    assert "None" not in str(got) and "src" in got["description"], got
+
+
 if __name__ == "__main__":
-    for check in (check_replay_total, check_secrets_and_quoted_sql, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
+    for check in (check_error_correlation, check_replay_total, check_secrets_and_quoted_sql, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,
                   check_triage, check_baseline_and_score):

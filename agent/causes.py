@@ -4,6 +4,7 @@ import re
 from .confidence import confidence
 from .load import SOURCES
 from .replay import replay
+from .triage import closure
 
 # One row per failure class: (class, playbook, pattern). Rows with playbook=True can
 # make a candidate with no change record; anything unmatched is "generic".
@@ -55,6 +56,11 @@ def needed_coverage(coverage, components):
     return worst
 
 
+def depends(bundle, component, on):
+    """True if component is `on` or sits downstream of it: only then can a change there explain its errors."""
+    return on in closure({"alert": {"component": component}, "components": bundle["components"]})
+
+
 def candidates(bundle, records):
     """Return (unranked candidates, ruled_out)."""
     errors = [r for r in records if is_error(r)]
@@ -67,7 +73,8 @@ def candidates(bundle, records):
     found, ruled_out, explained = [], [], set()
     for event, group in events.items():
         ids = [c["id"] for c in group]
-        naming = [r["id"] for r in errors if any(names(r, c.get("object")) for c in group)]
+        naming = [r["id"] for r in errors
+                  if any(names(r, c.get("object")) and depends(bundle, r["component"], c["component"]) for c in group)]
         reasons = [harmless_reason(c) for c in group]
         if all(reasons) and not naming:
             ruled_out.append({"id": event, "reason": reasons[0] + ", and no error record refers to its object",

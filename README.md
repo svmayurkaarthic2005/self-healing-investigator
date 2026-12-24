@@ -115,8 +115,11 @@ How to read this honestly:
 ## Limits
 
 - Synthetic incidents made by us.
-- Only SQL and schema-change causes are demonstrated by the included incidents; the other failure classes rely on
-  error patterns.
+- Only SQL and schema-change causes are demonstrated by the included incidents. The other failure classes rely on
+  error patterns. Permission, rate limit, timeout, unavailable and resource errors can be reported from the errors
+  alone; data contract, transformation, data quality and application code errors need a change record as well.
+- When several upstream jobs ran, one whose number happens to equal the alert value is taken as the run that raised
+  it, and the real change can be missed.
 - Small data: under 1,000 rows per table.
 - Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.
 - Not tested on a real platform.

@@ -306,6 +306,18 @@ def check_secrets_and_quoted_sql():
         assert _code(f"SELECT {old}") != _code(f"SELECT {new}"), old
     assert _code("SELECT a=1 -- why\nFROM t") == _code("SELECT a = 1 /* other */ FROM t")
 
+    for name in ("db_password", "secret_key", "aws_secret_access_key"):
+        assert _clean({name: "Fake1"}, {})[name].startswith("[MASKED"), name
+    assert _clean({"password": ["Fake1"], "nulls": {"api_token": 3}}, {}) == {
+        "password": "[MASKED:password]", "nulls": {"api_token": 3}}
+    for sql in ("WHERE password = E'Fake1'", "WHERE token = $$Fake1$$", "/* /* */ password = Fake1 */ SELECT 1"):
+        assert "Fake1" not in mask_sql(sql), mask_sql(sql)
+    assert mask_sql("WHERE token = $x$Fake1$x$") == "WHERE token = $x$[MASKED:token]$x$"
+    for text in (r'password="a\"Fake1"', r'{\"password\": \"Fake1\"}', r'password="C:\" then secret=Fake1',
+                 r'password=\"Fake1'):
+        assert "Fake1" not in mask(text) and "C:" not in mask(text), mask(text)
+    assert _code("SELECT 1 /* /* */ -- */ + 1") != _code("SELECT 1 /* /* */ -- */ + 2")
+
 
 if __name__ == "__main__":
     for check in (check_secrets_and_quoted_sql, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,

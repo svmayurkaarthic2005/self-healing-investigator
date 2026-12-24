@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .mask import NAMES, SQL_COMMENT, SQL_LITERAL, mask, mask_sql
+from .mask import NAMES, SQL_COMMENT, SQL_LITERAL, mask, mask_sql, nested_comment
 
 SOURCES = ("logs", "runs", "changes")
 
@@ -26,8 +26,9 @@ def _clean(value, counts):
 
 
 def _field(name, value, counts):
+    # text and lists only: a number under such a name is usually a per-column count, and a dict a component
     for kind, names in NAMES.items():
-        if value and isinstance(value, str) and re.fullmatch(names, str(name), re.I):
+        if value and isinstance(value, (str, list)) and re.search(rf"(?:{names})$", str(name), re.I):
             counts[kind] = counts.get(kind, 0) + 1
             return f"[MASKED:{kind}]"
     return _clean(value, counts)
@@ -39,6 +40,8 @@ def _read(path):
 
 def _code(sql):
     """The SQL's tokens without comments; what is inside quotes is compared exactly."""
+    if nested_comment(sql):
+        return [sql]  # only an identical file counts as the same code
     found = re.finditer(rf"{SQL_LITERAL}|{SQL_COMMENT}|\w+|[^\w\s]", sql, flags=re.S)
     return [m.group() for m in found if not m.group().startswith(("--", "/*"))]
 

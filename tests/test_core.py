@@ -318,6 +318,17 @@ def check_secrets_and_quoted_sql():
         assert "Fake1" not in mask(text) and "C:" not in mask(text), mask(text)
     assert _code("SELECT 1 /* /* */ -- */ + 1") != _code("SELECT 1 /* /* */ -- */ + 2")
 
+    # every way of opening a value, around contents that try to end it early
+    for opening, closing in (("", ""), ("'", "'"), ('"', '"'), ('\\"', '\\"'), ("E'", "'"), ("$$", "$$")):
+        for middle in ("", "ab''", 'ab""', "x\\'' ", "ab'", 'a\\"b'):
+            # in E'...' the escaped quote and the next one really do close the value, so what follows is outside it
+            if (not opening and middle) or (opening == "E'" and middle.endswith("'' ")):
+                continue
+            for end in (closing, ""):
+                text = f"password={opening}{middle}Fake1{end}"
+                nested = mask_sql(f"/* /* */ x */ SELECT 1 WHERE {text}")
+                assert "Fake1" not in mask(text) and "Fake1" not in nested, (text, mask(text), nested)
+
 
 if __name__ == "__main__":
     for check in (check_secrets_and_quoted_sql, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,

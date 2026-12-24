@@ -1,8 +1,14 @@
 """Mask secrets, tokens, credentials and personal data."""
 import re
 
-_VALUE = (r"""(?!(?:\\*["'])?\[MASKED)(\\+["'](?:(?!\\*["'])[^\n])*(?:\\*["'])?"""  # \"x\"
-          r"""|"(?:\\.|""|[^"\\\n])*"|'(?:\\.|''|[^'\\\n])*'|"[^"\n]*"|'[^'\n]*'|[^\s&;,"']+)""")
+# A quoted value ends only at a clean closing quote. Anything else falls through to "the rest of the line",
+# so a form nobody thought of hides too much rather than too little.
+_VALUE = (r"""(?!(?:[eE]?\\*["']|\$\w*\$)?\[MASKED)("""
+          r"""(?P<esc>\\+["'])(?:(?!(?<!\\)(?P=esc)(?![\w'"\\]))[^\n])*(?:(?<!\\)(?P=esc))?"""  # \"x\" in a log line
+          r"""|[eE]'(?:\\.|''|[^'\\])*'(?![\w'"\\])|\$(?P<dq>\w*)\$(?s:.*?)\$(?P=dq)\$"""
+          r"""|"(?:""|\\[^"\n]|[^"\\\n])*"(?![\w'"\\])|'(?:''|\\[^'\n]|[^'\\\n])*'(?![\w'"\\])"""  # \" or \' is ambiguous
+          r"""|(?:[eE]?["']|\$\w*\$)[^\n]*"""
+          r"""|[^\s&;,"']+)""")
 # the names whose values are secret, also used for the fields of a JSON record
 NAMES = {"password": r"password|passwd|pwd", "token": r"token", "key": r"api[_-]?key|(?:secret|access|private)[_-]?key|secret"}
 # Order matters: whole blocks and URLs first, so later rules never see their insides.
@@ -34,7 +40,7 @@ def mask(text, counts=None, code=False):
     for kind, pattern, keep in _RULES:
         new = f"{keep}[MASKED:{kind}]"
         if code and _VALUE in pattern:  # in SQL, "a_key = b.a_key" is a join; only a quoted literal is a secret
-            pattern = pattern.replace(_VALUE, rf"""(?![eE]?["']\[MASKED|\$\w*\$\[MASKED)(?P<lit>(?s:{SQL_LITERAL}))""")
+            pattern = pattern.replace(_VALUE, rf"""(?![eE]?["']\[MASKED|\$\w*\$\[MASKED)(?P<lit>(?s:{SQL_LITERAL})(?![\w'"\\])|["'][^\n]*)""")
             new = _keep_quotes(kind)
         text, n = re.subn(pattern, new, text)
         if n and counts is not None:
@@ -64,5 +70,5 @@ def mask_sql(text, counts=None):
         return part[:edge + 1] + mask(part[edge + 1:-1], counts) + part[-1]
 
     if nested_comment(text):  # mask everything as prose, even if the replay then fails
-        return mask(text, counts)
+        return mask(mask(text, counts, code=True), counts)
     return re.sub(rf"{SQL_LITERAL}|{SQL_COMMENT}", inside, mask(text, counts, code=True), flags=re.S)

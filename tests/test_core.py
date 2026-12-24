@@ -344,6 +344,8 @@ def check_secrets_and_quoted_sql():
         mask("password=" + text)
         mask_sql("password=" + text)
     assert time.time() - start < 20, "masking must not stall on long input"
+    for text in ("password = $$\nFake1$$", "password = E'a\nFake1'", "password=$x$a\nFake1$x$ ok", "token = $$$$=Fake1"):
+        assert "Fake1" not in mask(text), mask(text)
 
 
 if __name__ == "__main__":

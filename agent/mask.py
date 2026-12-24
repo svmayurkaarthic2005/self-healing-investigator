@@ -10,6 +10,8 @@ _VALUE = (r"""((?:(?=[^\s&;,"']*(?i:password|passwd|pwd|token|secret|key)(?:\\*[
           r"""(?!(?:[eE]?\\*["']|\$\w*\$)?\[MASKED)(?:"""
           r"""(?P<esc>\\+["'])(?:(?!(?<!\\)(?P=esc)(?![\w'"\\]))(?:(?<=[=:])\s*\n|[^\n]))*(?:(?<!\\)(?P=esc))?"""  # \"x\" in a log line
           r"""|"(?:""|\\[^"\n]|[^"\\\n])*"(?![\w'"\\])|'(?:''|\\[^'\n]|[^'\\\n])*'(?![\w'"\\])"""  # \" or \' is ambiguous
+          r"""|[eE]'(?s:\\.|''|[^'\\])*'(?:(?<![=:]')(?![\w'"\\])|(?:(?<=[=:])\s*\n|[^\n])*)"""  # these two may span lines
+          r"""|\$(?P<dq>(?:[A-Za-z_]\w*)?)\$(?s:.*?)\$(?P=dq)\$(?:(?![^\s&;,])|(?:(?<=[=:])\s*\n|[^\n])*)"""
           r"""|(?:[eE]?["']|\$(?:[A-Za-z_]\w*)?\$)(?:(?<=[=:])\s*\n|[^\n])*"""  # E'..', $$..$$, anything unclosed
           r"""|[^\s&;,"']+))""")
 # the names whose values are secret, also used for the fields of a JSON record

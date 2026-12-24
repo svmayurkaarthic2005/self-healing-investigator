@@ -25,5 +25,43 @@
     "root_cause_change_id": null,
     "first_component": null,
     "forbidden_strings": []
+  },
+  "cascade": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "charge_calc",
+    "forbidden_strings": []
+  },
+  "perm_denied": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "export_ledger",
+    "forbidden_strings": [
+      "FakeDbPw000000"
+    ]
+  },
+  "rate_limit": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": null,
+    "first_component": "fetch_orders",
+    "forbidden_strings": []
+  },
+  "out_of_memory": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "sessionize",
+    "forbidden_strings": []
+  },
+  "null_spike": {
+    "verdict": "insufficient_evidence",
+    "root_cause_change_id": null,
+    "first_component": "crm_load",
+    "forbidden_strings": []
+  },
+  "app_code": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "score_sessions",
+    "forbidden_strings": []
   }
 }

@@ -33,6 +33,8 @@ flowchart TD
 
 Code decides verdict and confidence. The model (`llama3.1:8b` through Ollama) runs last, on a finished package.
 It has no tools. It may reorder candidates of equal confidence and word the summary.
+It may cite only the alert and the winner's evidence, and sees at most 40 lines of the winner's diff as untrusted data.
+The report shows that diff, and labels commit summaries as the author's description.
 
 ## Evidence rules
 
@@ -44,20 +46,20 @@ It has no tools. It may reorder candidates of equal confidence and word the summ
   change counts as its echo.
 - A change is ruled out if it has no behavioural effect and no error record names its object. When old and new
   files exist, they decide this, not the commit summary.
-- Only failed runs and ERROR/WARN lines can name a changed object. Errors with no change record become
-  playbook candidates (permission, rate limit, timeout, unavailable, resource exhaustion, or generic).
+- Failed runs and ERROR/WARN lines can name a changed object, but only the run's own error raises confidence.
+  Errors with no change record become playbook candidates, from the classes in `agent/playbooks.json`.
 
 ## Confidence rules
 
 | Condition, in order | Confidence |
 |---|---|
 | replay refuted | insufficient |
-| an error names the changed object, and replay confirmed | high |
+| a failed run's error names the changed object, and replay confirmed | high |
 | one of the two | medium |
 | no change record, but a failed run and a log show the same external error | medium |
 | time and lineage only | insufficient |
 
-A `missing` source that the claim needs caps the result at medium, and so does any listed unseen gap. A tie at
+A `missing` source that the claim needs, or a run and log that disagree on a cited record, caps the result at medium, and so does any listed unseen gap. A tie at
 the top gives `insufficient_evidence` with both candidates listed. A false alarm is reported as medium.
 
 A failure with no change record (a `403` seen in both the failed run and a log) reaches `medium`, never `high`,
@@ -75,6 +77,19 @@ because no object changed and there is nothing to replay. With only one of the t
 
 Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.
 
+## Severity and failure domain
+
+Both are rules, not model output. The levels are in [SPEC.md](SPEC.md) section 16. Severity is a range: `lowest`
+rests on the evidence, `highest` assumes the worst for every unknown, so missing data never reads as low severity.
+The failure domain comes from the winning candidate through one table in `agent/severity.py`.
+
+## Grouping, timeline and impact
+
+Alerts close in time and connected in lineage form one incident, investigated from the most upstream alerted
+component. A link that rests only on a shared ancestor with undeclared lineage is reported as uncertain. The package
+also carries a timeline and the downstream components, split into observed and possible. Details are in
+[SPEC.md](SPEC.md) section 17.
+
 ## Gap analysis
 
 **What would change the answer.** All records of one event are removed together and the rules re-run. Removals
@@ -85,6 +100,16 @@ unavailable. It is listed only if the three differ, with a read-only query for t
 "Unavailable" never counts as "nothing happened". "Found" is a best case: a found change is assumed to pass
 replay. Simulated records are marked `simulated: true` and never appear in the evidence.
 
+## Model time
+
+The model step has a 90-second budget for both attempts, after which the template is used. In our measurements most
+of the variation came from Ollama reloading the model when memory was short, which the agent does not control.
+
+## Human gate
+
+The engineer records approve or reject with `run.py --decide`. The record holds the hash of the report that was
+reviewed, is written once, and applies nothing. The name is whatever was typed: there is no authentication.
+
 ## Safety
 
 | Risk | Measure |
@@ -92,10 +117,14 @@ replay. Simulated records are marked `simulated: true` and never appear in the e
 | Writing to the platform | No connector exists; output goes to `out/` and `traces/` only |
 | Secrets and personal data | Masked in `load.py`, by pattern, before anything else sees the text |
 | Instructions hidden in data | Data is never executed as instructions; the model cannot change the decision |
+| Text that gives orders | Flagged by a pattern list, shown to the engineer, not sent to the model, never support for confidence |
 | Hostile SQL | Sealed DuckDB, single SELECT, memory cap |
 | Hostile names in a pasted query | Characters outside letters, digits, `_ . -` are replaced |
 | Hostile text in the page | Every string HTML-escaped; no scripts or external links |
 | Data leaving the machine | Model requests go to localhost with proxies disabled |
+
+The instruction patterns are a short list. **A reworded attack will pass the flag.** What protects the decision then
+is that code, not the model, decides it.
 
 Known holes: masking is a pattern list, so a bare secret with no known prefix or `name=` gets through. CSV cells
 are loaded unmasked for replay, and only counts, totals, column names and masked errors leave it. Replay has no
@@ -106,8 +135,8 @@ run-time limit.
 - **The model's prose can be wrong.** Checks catch unknown numbers and names, not false statements. In our runs
   one summary claimed a job wrote to a table that no longer existed, which was false and passed.
 - **The model often fails the format.** It then falls back to the template.
-- **Forged error lines count as evidence.** An injected ERROR line naming a changed object would raise that
-  change to medium.
+- **Forged error lines still have some weight.** A forged line cannot raise a change's confidence, but next to a
+  real failed run with a matching error it can raise a no-change candidate to medium. A forged run record is trusted.
 - **Last good run is a heuristic.** An upstream job that succeeded with bad output for several days moves the
   window past the change that broke it.
 - **Weekday false alarms use the minimum and maximum of past runs.** Noisy data needs a tolerance band.

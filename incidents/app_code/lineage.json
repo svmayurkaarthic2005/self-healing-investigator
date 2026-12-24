@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "id": "clicks",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "score_sessions",
+      "type": "job",
+      "depends_on": [
+        "clicks"
+      ]
+    }
+  ],
+  "coverage": {
+    "clicks": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "score_sessions": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

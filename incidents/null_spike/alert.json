@@ -1,0 +1,13 @@
+{
+  "id": "alrt-001",
+  "time": "2026-12-23T23:05:00Z",
+  "component": "country_report",
+  "signal": "wrong_metric",
+  "metric": "total",
+  "observed": 53.0,
+  "expected_range": [
+    232.8,
+    349.2
+  ],
+  "message": "Contacts with a known country dropped"
+}

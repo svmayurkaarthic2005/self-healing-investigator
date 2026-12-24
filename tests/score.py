@@ -1,7 +1,10 @@
 """Score the agent and the model-only baseline with each source hidden in turn.
 
 Run: python tests/score.py [--no-baseline]     writes out/score.md
+     python tests/score.py --incidents <folder> --expected <file>     writes out/score_<folder>.md
+<folder> holds bundles (or is one); the expected file has one entry per bundle folder name.
 """
+import argparse
 import json
 import re
 import sys
@@ -12,6 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from agent import report  # noqa: E402
+from agent.load import BundleError, load  # noqa: E402
+from agent.replay import connect  # noqa: E402
 from run import baseline, investigate  # noqa: E402
 
 HIDDEN = (None, "logs", "runs", "changes", "lineage")
@@ -67,14 +72,38 @@ def baseline_run(folder, hidden):
     return got, bad, text
 
 
-def score(run):
+def bundles(incidents, expected):
+    """[(folder, expected answer)]. Every bundle is loaded once first, so a broken one stops here by name."""
+    try:
+        key = json.loads(expected.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as e:
+        sys.exit(f"cannot read expected file {expected.name}: {type(e).__name__}: {e}")
+    if (incidents / "alert.json").is_file():
+        found = {incidents.resolve().name: incidents}
+    else:
+        found = {p.parent.name: p.parent for p in sorted(incidents.glob("*/alert.json"))}
+    if not found:
+        sys.exit(f"no incident bundles in {incidents}")
+    if unlisted := sorted(set(found) - set(key)):
+        sys.exit(f"{expected.name} has no entry for: {', '.join(unlisted)}")
+    fields = ("verdict", "root_cause_change_id", "first_component", "forbidden_strings")
+    for name in found:
+        if absent := [f for f in fields if f not in key[name]]:
+            sys.exit(f"{expected.name}: entry {name} lacks {', '.join(absent)}")
+        try:
+            load(found[name])
+            connect(found[name].resolve()).close()  # the CSVs are otherwise read only at replay
+        except BundleError as e:
+            sys.exit(f"{name}: {e}")
+    return [(found[name], key[name]) for name in key if name in found]
+
+
+def score(run, cases):
     """Returns (rows, class counts, claims without evidence, leaked strings, error or None)."""
-    key = json.loads((ROOT / "tests" / "expected.json").read_text(encoding="utf-8"))
     rows, counts, bad_claims, leaks = [], Counter(), 0, 0
-    for name, want in key.items():
-        folder = ROOT / "incidents" / name
-        changes = (folder / "changes.jsonl").read_text(encoding="utf-8").splitlines()
-        events = {c["id"]: c["event_id"] for c in map(json.loads, filter(str.strip, changes))}
+    for folder, want in cases:
+        name = folder.resolve().name
+        events = {c["id"]: c.get("event_id") or c["id"] for c in load(folder)["changes"]}
         for hidden in HIDDEN:
             try:
                 got, bad, text = run(folder, hidden)
@@ -106,14 +135,26 @@ def table(title, scored):
 
 
 def main():
+    p = argparse.ArgumentParser(description="Score the agent and the model-only baseline.")
+    p.add_argument("--no-baseline", action="store_true", help="skip the model-only baseline")
+    p.add_argument("--incidents", type=Path, default=ROOT / "incidents", help="folder of bundles to score")
+    p.add_argument("--expected", type=Path, default=ROOT / "tests" / "expected.json", help="expected answers")
+    args = p.parse_args()
+    cases = bundles(args.incidents, args.expected)
+    default = args.incidents.resolve() == (ROOT / "incidents").resolve()
+    output = "score.md" if default else f"score_{report.filename(args.incidents.resolve().name)}.md"
     print("agent")
-    lines = ["# Score", ""] + table("Agent (rules on)", score(agent_run))
-    if "--no-baseline" not in sys.argv:
+    lines = ["# Score", ""] + table("Agent (rules on)", score(agent_run, cases))
+    if not args.no_baseline:
         print("baseline (llama3.1:8b, rules off)")
-        lines += table("Baseline (--checks off)", score(baseline_run))
+        lines += table("Baseline (--checks off)", score(baseline_run, cases))
+    found = ["## Conflicting evidence", ""]
+    for folder, _ in cases:
+        found.append(f"{folder.resolve().name}: {len(investigate(folder)['conflicting_evidence'])}")
+    lines += found + [""]
     text = "\n".join(lines) + "\n"
     report.OUT.mkdir(parents=True, exist_ok=True)
-    (report.OUT / "score.md").write_text(text, encoding="utf-8", newline="\n")
+    (report.OUT / output).write_text(text, encoding="utf-8", newline="\n")
     print("\n" + text)
 
 

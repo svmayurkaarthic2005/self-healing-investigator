@@ -5,7 +5,7 @@ import re
 import duckdb
 
 from .evidence import last_good_run, record
-from .load import ts
+from .load import BundleError, note, ts
 from .mask import mask
 from .triage import in_range, observed_run
 
@@ -28,7 +28,12 @@ def connect(folder):
     for path in sorted((folder / "data").glob("*.csv")):
         if path.resolve().is_relative_to(folder):
             source = path.as_posix().replace("'", "''")
-            con.execute(f"CREATE TABLE {quote(path.stem)} AS SELECT * FROM read_csv('{source}', header=true)")
+            note("read", f"data/{path.name}")
+            try:
+                con.execute(f"CREATE TABLE {quote(path.stem)} AS SELECT * FROM read_csv('{source}', header=true)")
+            except duckdb.Error:
+                con.close()
+                raise BundleError(f"cannot read data/{mask(path.name)} as CSV") from None
     con.execute("SET enable_external_access=false")
     con.execute("SET lock_configuration=true")
     return con
@@ -41,6 +46,7 @@ def query(con, sql, day, into=None):
         raise ValueError("only a single SELECT statement is allowed")
     params = {"run_date": day} if "run_date" in statements[0].named_parameters else None
     body = sql.strip().rstrip(";")
+    note("query", into or "result")
     return con.execute(f"CREATE OR REPLACE TABLE {quote(into)} AS\n{body}" if into else body, params)
 
 
@@ -54,6 +60,7 @@ def describe(error):
 def execute(bundle, target, sqls, day):
     """Run the upstream jobs, then the target job. Returns rows/nulls/total, or an error."""
     components = bundle["components"]
+    note("replay", target)
     con = connect(bundle["folder"])
     done = set()
 

@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "id": "events",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "sessionize",
+      "type": "job",
+      "depends_on": [
+        "events"
+      ]
+    }
+  ],
+  "coverage": {
+    "events": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "sessionize": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

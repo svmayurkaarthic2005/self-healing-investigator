@@ -1,0 +1,53 @@
+{
+  "components": [
+    {
+      "id": "shipments",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "charge_calc",
+      "type": "job",
+      "depends_on": [
+        "shipments"
+      ],
+      "total_column": "charge"
+    },
+    {
+      "id": "billing_summary",
+      "type": "job",
+      "depends_on": [
+        "charge_calc"
+      ]
+    },
+    {
+      "id": "finance_report",
+      "type": "table",
+      "depends_on": [
+        "billing_summary"
+      ]
+    }
+  ],
+  "coverage": {
+    "shipments": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "charge_calc": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "billing_summary": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "finance_report": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

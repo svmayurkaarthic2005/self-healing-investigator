@@ -18,22 +18,25 @@
 | Ollama (optional, run separately) | MIT |
 | llama3.1:8b model weights (optional) | Llama 3.1 Community License |
 
-## Tokens and seconds
+## Totals per incident
 
-Averages from the traces of one run per incident (four incidents).
-Machine: AMD Ryzen 7 7445HS, Radeon 740M graphics, 15 GB RAM, Windows 11.
+From the traces of one run of each incident with the model, on an AMD Ryzen 7 7445HS, Radeon 740M graphics,
+15 GB RAM, Windows 11. Tool calls are file reads, replay SQL queries and replay runs.
 
-| | agent | baseline (`--checks off`) |
-|---|---|---|
-| model calls | 5 (one retry) | 4 |
-| prompt tokens per call | 362 | 1586 |
-| reply tokens per call | 126 | 118 |
-| seconds per call | 49.0 | 61.4 |
-| seconds per run | 61.6 | 61.4 |
+| incident | reads | queries | replays | model calls | prompt tokens | reply tokens | seconds | summary |
+|---|---|---|---|---|---|---|---|---|
+| sql_bug | 16 | 3 | 3 | 1 | 410 | 181 | 79.3 | model |
+| schema_change | 14 | 6 | 3 | 1 | 464 | 105 | 25.8 | model |
+| unknown | 9 | 0 | 0 | 2 | 800 | 243 | 53.1 | template |
+| false_alarm | 6 | 0 | 0 | 2 | 552 | 284 | 68.9 | template |
+| cascade | 13 | 3 | 3 | 1 | 368 | 181 | 40.2 | model |
+| **total** | **58** | **12** | **9** | **7** | **2594** | **994** | **267.3** | |
 
-Without the model (`--no-model`) each run took under 0.5 seconds.
-In these agent runs, three of five model replies were rejected (two for unknown ids, one for numbers that were
-not in the facts), so two of four incidents used the template summary.
+In `unknown` and `false_alarm` both model replies were rejected for naming an unknown id, so the template was used.
+Seconds vary a lot between runs on this machine.
+
+The baseline (`--checks off`) was not rerun after the last changes. Its earlier averages on the first four incidents
+were 1586 prompt tokens, 118 reply tokens and 61.4 seconds per call, one call per run.
 
 ## AI coding tools
 

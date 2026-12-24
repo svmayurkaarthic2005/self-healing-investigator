@@ -1,0 +1,40 @@
+{
+  "components": [
+    {
+      "id": "partner_api",
+      "type": "api",
+      "depends_on": []
+    },
+    {
+      "id": "fetch_orders",
+      "type": "job",
+      "depends_on": [
+        "partner_api"
+      ]
+    },
+    {
+      "id": "partner_orders",
+      "type": "table",
+      "depends_on": [
+        "fetch_orders"
+      ]
+    }
+  ],
+  "coverage": {
+    "partner_api": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "fetch_orders": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "partner_orders": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

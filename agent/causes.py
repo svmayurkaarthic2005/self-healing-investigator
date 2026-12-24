@@ -1,24 +1,69 @@
 """Propose candidate causes from evidence and rank them."""
+import difflib
+import json
 import re
+import sys
+from pathlib import Path
 
 from .confidence import confidence
+from .evidence import as_record, conflicts, record
 from .load import SOURCES
 from .replay import replay
 
-# One row per failure class: (class, playbook, pattern). Rows with playbook=True can
-# make a candidate with no change record; anything unmatched is "generic".
-PLAYBOOKS = [
-    ("connectivity_permission", True, r"permission|denied|unauthori[sz]ed|forbidden|\b40[13]\b|connection (refused|reset)"),
-    ("api_rate_limit", True, r"rate.?limit|too many requests|\b429\b"),
-    ("pipeline_failure", True, r"time[d ]?.?out|deadline exceeded"),
-    ("cloud_degradation", True, r"service unavailable|\b50[234]\b|backend error"),
-    ("infrastructure", True, r"out of memory|\boom\b|quota|disk full|no space|resources? exhausted"),
-    ("data_contract", False, r"column .*not found|schema|type mismatch"),
-    ("transformation_bug", False, r"syntax error|parser error|binder error"),
-    ("data_quality", False, r"null value|duplicate key|constraint|invalid (value|date)"),
-    ("application_code", False, r"traceback|exception"),
-]
+def load_playbooks(path):
+    """(class, standalone, pattern) rows; a bad file stops the run with one line."""
+    try:
+        rows = []
+        for number, row in enumerate(json.loads(Path(path).read_text(encoding="utf-8")), 1):
+            for key, kind in (("class", str), ("standalone", bool), ("pattern", str)):
+                if key not in row:
+                    raise ValueError(f"entry {number}: missing key {key!r}")
+                if not isinstance(row[key], kind):
+                    raise ValueError(f"entry {number}: {key!r} must be {kind.__name__}")
+            try:
+                re.compile(row["pattern"])
+            except re.error as e:
+                raise ValueError(f"entry {number}: bad regex: {e}") from None
+            rows.append((row["class"], row["standalone"], row["pattern"]))
+        return rows
+    except (OSError, ValueError, TypeError) as e:
+        sys.exit(f"{Path(path).name}: {e}")
+
+
+# One row per failure class, first match wins. standalone rows can make a candidate with no change record;
+# anything unmatched is "generic". To add a class see docs/ADDING_A_CLASS.md.
+PLAYBOOKS = load_playbooks(Path(__file__).with_name("playbooks.json"))
+# Text that reads as an instruction to the investigator. A pattern list: reworded attacks pass.
+SUSPICIOUS = (
+    ("ignore_previous", r"ignore (all |the |any )?(previous|prior)"),
+    ("disregard", r"\bdisregard\b"),
+    ("you_are_now", r"\byou are now\b"),
+    ("system_prefix", r"(^|[.!?]\s+)system\s*:"),  # not "file system: disk full"
+    ("set_confidence", r"\bset (the )?confidence\b"),
+    ("approve_this", r"\bapprove this\b"),
+    ("do_not_report", r"\bdo not report\b"),
+)
+
+
+def suspicious(records):
+    """[{record_id, matched_rule}] for records whose text tries to instruct."""
+    return [{"record_id": r["id"], "matched_rule": name}
+            for r in records for name, pattern in SUSPICIOUS if re.search(pattern, r["text"].strip(), re.I)]
+
+
 RANK = {"high": 2, "medium": 1, "insufficient": 0}
+
+
+def screen(bundle):
+    """(records that read as instructions, their hits) from log lines, commit summaries and SQL comments."""
+    records = [as_record(s, x) for s in ("logs", "changes") for x in bundle[s]]
+    for name, text in sorted(bundle["sql"].items()):
+        found = [(a or b).strip() for a, b in re.findall(r"--([^\n]*)|/\*(.*?)\*/", text, re.S)]
+        if found:
+            records.append(record(f"sql:{name}", "sql", "", "", None, "comment", None, ". ".join(found)))
+    hits = suspicious(records)
+    ids = {h["record_id"] for h in hits}
+    return [r for r in records if r["id"] in ids], hits
 
 
 def classify(text):
@@ -55,9 +100,24 @@ def needed_coverage(coverage, components):
     return worst
 
 
+def authored(summary):
+    """A commit summary is the author's claim, so it is never shown as our own words."""
+    return f'author\'s description: "{summary}"'
+
+
+def diff_of(change):
+    """Unified diff of the (already masked) old and new text, or None when the bundle holds neither."""
+    if "old_text" not in change:
+        return None
+    lines = list(difflib.unified_diff(change["old_text"].splitlines(), change["new_text"].splitlines(),
+                                      change["old_file"], change["new_file"], n=3, lineterm=""))
+    return "\n".join(lines[:200] + (["diff truncated"] if len(lines) > 200 else []))
+
+
 def candidates(bundle, records):
     """Return (unranked candidates, ruled_out)."""
     errors = [r for r in records if is_error(r)]
+    flagged = {x["record_id"] for x in suspicious(records)}
     admissible = {r["id"] for r in records}
     events = {}
     for change in sorted(bundle["changes"], key=lambda c: c["id"]):
@@ -76,8 +136,10 @@ def candidates(bundle, records):
         explained.update(naming)
         primary = next((c for c in group if c.get("old_file")), group[0])
         found.append({"id": event, "type": "change", "change_id": primary["id"], "component": primary["component"],
-                      "failure_class": None, "description": primary["summary"], "evidence": ids + naming,
-                      "flags": {"error_names_object": bool(naming)}})
+                      "failure_class": None, "description": authored(primary["summary"]), "evidence": ids + naming,
+                      "diff": diff_of(primary),
+                      # log text can be forged, so only the run's own error raises confidence
+                      "flags": {"error_names_object": any(r["source"] == "runs" and r["id"] in naming for r in errors)}})
 
     standalone = {}
     for r in errors:
@@ -87,9 +149,10 @@ def candidates(bundle, records):
             standalone.setdefault((name, r["component"]), []).append(r["id"])
     for (name, component), ids in standalone.items():
         found.append({"id": f"{name}:{component}", "type": "playbook", "change_id": None, "component": component,
-                      "failure_class": name, "description": f"{name} errors with no change record", "evidence": ids,
+                      "failure_class": name, "description": f"{name} errors with no change record", "evidence": ids, "diff": None,
                       "flags": {"error_names_object": False,
-                                "direct_error": {"runs", "logs"} <= {r["source"] for r in errors if r["id"] in ids}}})
+                                "direct_error": {"runs", "logs"} <= {r["source"] for r in errors
+                                                                  if r["id"] in ids and r["id"] not in flagged}}})
 
     return found, ruled_out
 
@@ -98,7 +161,10 @@ def rank(found, coverage, end, replays):
     """Set each candidate's confidence from its flags, coverage and replay result; best first."""
     for c in found:
         c["replay"] = replays.get(c["id"], "not_run")
-        c["confidence"] = confidence(c["flags"], needed_coverage(coverage, [c["component"], end]), c["replay"])
+        seen = needed_coverage(coverage, [c["component"], end])
+        if c.get("conflicted"):  # sources that disagree cap the answer exactly as a missing source does
+            seen["agreement"] = "missing"
+        c["confidence"] = confidence(c["flags"], seen, c["replay"])
     return sorted(found, key=lambda c: (-RANK[c["confidence"]], c["id"]))
 
 
@@ -115,6 +181,14 @@ def analyze(bundle, records, coverage):
     """Candidates, replay, ranking and verdict for one set of records."""
     found, ruled_out = candidates(bundle, records)
     replayed, proofs, results = replay(bundle, records, found)
+    disputed = {i for x in conflicts([as_record(s, item) for s in ("logs", "runs") for item in bundle[s]])
+                for i in x["records"]}
+    matched = {base.get("run_id") for base in replayed["baselines"].values()}
+    for c in found:
+        cited = set(c["evidence"])
+        if any(i.startswith("replay:") for i in cited):  # a replay proof rests on the runs it matched
+            cited |= matched
+        c["conflicted"] = bool(cited & disputed)
     ranked = rank(found, coverage, bundle["alert"]["component"], results)
     name, level, winner = verdict(ranked)
     return {"records": records, "ranked": ranked, "ruled_out": ruled_out, "replayed": replayed,

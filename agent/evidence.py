@@ -1,5 +1,7 @@
 """Gather admissible evidence records in one pass."""
 import json
+import re
+from datetime import timedelta
 
 from .load import SOURCES, ts
 from .triage import closure, in_range, observed_run, runs_of
@@ -53,6 +55,43 @@ def last_good_run(bundle, component, observed):
         if run["status"] == "success" and not wrong:
             return run
     return None
+
+
+LOG_WINDOW = timedelta(minutes=10)  # how long after a run its own log lines may appear
+# not followed by more digits, so "rows=5,234" and "total=1.2e5" are skipped rather than misread
+NUMBER = r"=(-?\d+(?:\.\d+)?)(?![\w]|[.,]\d)"
+
+
+def conflicts(records):
+    """[{type, records: [run id, log id], component, text}] where a run record and its own log disagree."""
+    runs = sorted((r for r in records if r["source"] == "runs"), key=lambda r: (ts(r["time"]), r["id"]))
+    logs = sorted((r for r in records if r["source"] == "logs"), key=lambda r: (ts(r["time"]), r["id"]))
+    found = []
+    for run in runs:
+        start = ts(run["time"])
+        later = [ts(r["time"]) for r in runs if r["component"] == run["component"] and ts(r["time"]) > start]
+        values = re.match(r"status=\S+ rows=(\S+) total=(\S+) ", run["text"])
+        have = dict(zip(("rows", "total"), values.groups())) if values else {}
+        for line in logs:
+            t = ts(line["time"])
+            if line["component"] != run["component"] or not start <= t <= start + LOG_WINDOW \
+                    or (later and t >= later[0]):
+                continue
+            both = [run["id"], line["id"]]
+
+            def add(kind, text):
+                found.append({"type": kind, "records": both, "component": run["component"], "text": text})
+
+            for name in ("rows", "total"):
+                for said in re.findall(rf"\b{name}{NUMBER}", line["text"]):
+                    if have.get(name) in (None, "None"):
+                        continue
+                    a, b = float(have[name]), float(said)
+                    if abs(a - b) > (0 if name == "rows" else 1e-5 * abs(a)):
+                        add("numbers", f"{run['id']} says {name}={have[name]}; {line['id']} says {name}={said}")
+            if run["kind"] == "success" and line["kind"] in ("ERROR", "CRITICAL", "FATAL"):
+                add("status", f"{run['id']} says status=success; {line['id']} is a {line['kind']} line")
+    return found
 
 
 def gather(bundle):

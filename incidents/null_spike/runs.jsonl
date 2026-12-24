@@ -1,0 +1,2 @@
+{"id": "run-001", "time": "2026-12-22T23:00:00Z", "component": "country_report", "status": "success", "rows": 305, "nulls": {"country": 14}, "total": 291.0, "error": null, "inputs": ["crm_contacts"], "code_version": "v1"}
+{"id": "run-002", "time": "2026-12-23T23:00:00Z", "component": "country_report", "status": "success", "rows": 310, "nulls": {"country": 257}, "total": 53.0, "error": null, "inputs": ["crm_contacts"], "code_version": "v1"}

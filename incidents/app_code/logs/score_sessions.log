@@ -1,0 +1,2 @@
+2026-12-23T23:00:00Z INFO run started
+2026-12-23T23:00:03Z ERROR Traceback: KeyError 'duration' in score.py line 42

@@ -57,7 +57,7 @@ no other dependency without asking first.
 ```
 run.py
 agent/__init__.py, load.py, mask.py, triage.py, evidence.py, causes.py,
-      confidence.py, replay.py, gaps.py, model.py, report.py
+      confidence.py, replay.py, gaps.py, severity.py, group.py, model.py, report.py, playbooks.json, decision.py
 incidents/<name>/
 tests/make_incidents.py, expected.json, test_core.py, score.py
 out/  traces/        (generated)
@@ -84,6 +84,7 @@ in `tests/test_core.py`.
 ```
 alert.json    {"id","time" (ISO 8601 UTC),"component","signal","metric","observed",
                "expected_range":[lo,hi],"message"}
+              or a non-empty list of these, each with its own id
 lineage.json  {"components":[{"id","type":"table|job|api|service","depends_on":[ids]}],
                "coverage":{"<component id>":{"logs","runs","changes": "complete|partial|missing"}}}
 runs.jsonl    {"id","time","component","status":"success|failed","rows","nulls":{"col":n},"total",
@@ -98,6 +99,9 @@ sql/*.sql              old and new versions of each changed query
 Records describing the same underlying event (a commit and its deploy) share `event_id`.
 `old_file` and `new_file` are paths relative to the bundle folder, or null.
 
+Optional, per component in `lineage.json`: `criticality` (`critical | high | normal | non_production`) and
+`sla_deadline` (ISO 8601). Optional, per component in `coverage`: `lineage`. The loader defaults none of them.
+
 ## 10. Verdicts and answer key
 
 Verdicts: `root_cause_found`, `insufficient_evidence`, `false_alarm`.
@@ -109,8 +113,8 @@ Rebuild bundles and key with `python tests/make_incidents.py` (fixed seed).
 ## 11. Confidence and admissibility
 
 `replay` is `confirmed`, `refuted` or `not_run`. Confidence is `high`, `medium` or `insufficient`.
-Rules in order: refuted gives insufficient; an error naming the object plus a confirmed replay gives high;
-either one alone gives medium; otherwise insufficient. `missing` coverage on a needed source caps at medium.
+Rules in order: refuted gives insufficient; a failed run's error naming the object plus a confirmed replay gives high;
+either one alone gives medium; otherwise insufficient. `missing` coverage on a needed source, or a conflict in cited records, caps at medium.
 A tie at the top gives `insufficient_evidence`.
 
 A record is admissible only from the alert component or upstream of it, after that component's last good run.
@@ -118,7 +122,8 @@ Readings used by the code:
 
 - The last good run is never the component's latest run, nor a run showing a wrong value where the signal appears.
 - Runs and changes must be no later than the failing run; log lines no later than the alert.
-- Only failed runs and ERROR/WARN lines can name a changed object. An unmatched WARN makes no candidate.
+- Failed runs and ERROR/WARN lines can name a changed object, but only a runs record raises confidence: log text
+  can be forged. An unmatched WARN makes no candidate.
 - A change with old and new files is harmless only if they differ in comments or whitespace.
 - The alert itself is an evidence record with source `alert`.
 - A false alarm is reported with confidence `medium`.
@@ -158,7 +163,11 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 
 - The model runs last, on the finished result. It may reorder equal-confidence candidates and word the summary.
   Verdict, confidence, first component and the gap analyses are fixed before it runs.
-- It gets structured facts plus admissible log lines (200 characters each, 40 at most) in a data block.
+- It gets structured facts plus admissible log lines (200 characters each, 10 at most, lines cited by candidates first)
+  in a data block. A reply is capped at 200 tokens, and the model is asked to stay loaded for 30 minutes (`keep_alive`).
+- Both attempts share one budget of 90 seconds of wall clock; the second gets only the time left. When it is spent,
+  the template summary is used and the trace says so. The baseline is not under this budget.
+- The trace records Ollama's `load_duration`, `prompt_eval_duration` and `eval_duration`, in nanoseconds.
   Requests go to localhost only, with proxies disabled.
 - Bad JSON or an unknown id is retried once, with the reason added to the prompt. An unreachable model is not retried.
 - The template is used if the summary has a number or name that is not in the facts, is over 80 words,
@@ -174,6 +183,94 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 - Classes: `correct`, `correct_abstain`, `unexplained_abstain`, `confident_wrong`, plus `other` and `no_answer`
   for runs that fit none of the four. A change sharing the expected change's `event_id` counts as correct.
 
-## 16. Not yet specified
+## 16. Severity and failure domain
+
+`agent/severity.py`, rules only. Affected = the alert component and everything downstream of it.
+
+| Level | Condition |
+|---|---|
+| SEV1 | a critical component is affected and its SLA is breached |
+| SEV2 | a critical component is affected, or a high component with a breached SLA |
+| SEV3 | a high or normal component is affected |
+| SEV4 | only non_production components are affected |
+
+- The SLA is breached if the alert time is later than `sla_deadline`.
+- `lowest` uses only what is given. `highest` takes each unknown at its worst. With nothing known, `lowest` is
+  `unassessed`; SEV4 needs every affected component known and its lineage declared complete.
+- Lineage below a component is incomplete unless coverage says `"lineage": "complete"`.
+- Each unknown that separates `lowest` from `highest` gets one printed read-only query.
+- Failure domain comes from the winning candidate: change kind or playbook class, through one table. If the errors
+  behind a change map elsewhere, both are reported with `domain_ambiguous: true`. No winner gives `unknown`.
+- Cited lineage entries appear in `evidence_records` with source `lineage`.
+
+## 17. Grouping, timeline, impact
+
+`agent/group.py`, rules only.
+
+- Two alerts are linked when their times are within 2 hours (`WINDOW`) and they are on the same component, one is
+  upstream of the other, or they share an upstream component. Links are transitive, so a group can span more than 2 hours.
+- A group joined only through a shared upstream component whose lineage is not declared complete is `uncertain`.
+- Each group is one package, named `<folder>-<n>` when there is more than one. The investigated alert is the most
+  upstream one that is not a false alarm, so a group is a false alarm only if all of its alerts are.
+- `timeline`: the group's alerts and admissible records by time, each line built from fields (no commit summaries or
+  log text). Runs and changes with no time are never used as evidence; they are listed in `timeline_untimed`.
+- `downstream_impact`: each component below the investigated one, with its path. `observed` means a grouped alert on
+  it, or an error log or failed run within 2 hours; otherwise `possible`.
+- `--hide lineage` removes the links, so related alerts then become separate incidents.
+
+## 18. Suspicious content, past incidents, playbooks, usage
+
+- Log lines, commit summaries and SQL comments that match a short instruction pattern list are listed in
+  `suspicious_content`. A flagged log cannot support a confidence level, and flagged records are not sent to the model.
+- Optional `history.jsonl`: `{id, failure_domain, component_type, symptom, cause, resolution}`. Up to three with the
+  winner's domain, or a `symptom` equal to the alert's `signal`, are shown as context. They are never evidence.
+- Failure classes are rows in `agent/playbooks.json`, checked at start. See [docs/ADDING_A_CLASS.md](docs/ADDING_A_CLASS.md).
+- Each trace step lists its `tool_calls` (`read`, `query`, `replay`); model steps carry token counts.
+
+## 19. Report wording and the diff
+
+- A candidate whose change has old and new text carries `diff`: a unified diff of the masked texts, 3 lines of
+  context, cut at 200 lines. Otherwise `diff` is null. The winner's diff sits above the proposed change.
+- A change summary is always shown as `author's description: "..."`.
+- The page explains each candidate in sentences; the flags stay in the JSON.
+- The template summary states what was observed, the component, the change and diff file, how it was checked,
+  the confidence, and that nothing has been applied.
+- The model may cite only the alert and the winner's evidence. With a winner, its summary must name the changed
+  object or component. It gets at most 40 diff lines inside the data block, none if an SQL file was flagged.
+
+## 20. Conflicting evidence
+
+`conflicts()` in `agent/evidence.py` compares each run record with its component's log lines from the run's time to
+10 minutes after, and before that component's next run.
+
+- `numbers`: a `rows=` value differs from the run's rows, or a `total=` value differs by more than 0.001 percent.
+- `status`: the run says `success` and a line there is ERROR, CRITICAL or FATAL.
+- Both ids and values are listed in `conflicting_evidence`; neither is chosen as right.
+- A candidate citing a disputed record (a replay proof counts as citing the runs it matched) is capped at medium,
+  through the same rule as a missing source. The template and model summaries say that some evidence disagrees.
+- `tests/score.py` prints the count per incident.
+
+## 21. Human gate
+
+```
+python run.py --decide out/<incident>.json approve|reject --by "<name>" --reason "<text>" [--expect-sha <hash>]
+```
+
+- Writes `out/<incident>.decision.json`: decision, by, reason, time (UTC), report_sha256, verdict, confidence,
+  proposed_change. Name and reason are masked. The report is never modified and nothing is applied.
+- Exit code 2 when a decision file already exists, the report cannot be read, the hash differs from
+  `--expect-sha`, or approve is asked and the verdict is not `root_cause_found`.
+- The page prints the report's SHA-256 and both commands.
+
+## 22. Bundle format and folder scoring
+
+- The format is in `docs/incident_format.md`.
+- `tests/score.py --incidents <folder> --expected <file>` scores only the bundles in that folder and writes
+  `out/score_<folder>.md`. Without them it scores `incidents/` against `tests/expected.json` into `out/score.md`.
+  Every bundle is loaded before any is scored.
+- A missing required file, bad JSON, a log line without a time or an unreadable CSV stops with one line naming the
+  file and exit code 1. A JSON object that lacks a field is not yet named by file.
+
+## 23. Not yet specified
 
 - Whether `--hide` may be repeated. One value is accepted.

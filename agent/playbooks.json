@@ -1,0 +1,11 @@
+[
+  {"class": "connectivity_permission", "standalone": true, "pattern": "permission|denied|unauthori[sz]ed|forbidden|\\b40[13]\\b|connection (refused|reset)"},
+  {"class": "api_rate_limit", "standalone": true, "pattern": "rate.?limit|too many requests|\\b429\\b"},
+  {"class": "pipeline_failure", "standalone": true, "pattern": "time[d ]?.?out|deadline exceeded"},
+  {"class": "cloud_degradation", "standalone": true, "pattern": "service unavailable|\\b50[234]\\b|backend error"},
+  {"class": "infrastructure", "standalone": true, "pattern": "out of memory|\\boom\\b|quota|disk full|no space|resources? exhausted"},
+  {"class": "data_contract", "standalone": false, "pattern": "column .*not found|schema|type mismatch"},
+  {"class": "transformation_bug", "standalone": false, "pattern": "syntax error|parser error|binder error"},
+  {"class": "data_quality", "standalone": false, "pattern": "null value|duplicate key|constraint|invalid (value|date)"},
+  {"class": "application_code", "standalone": false, "pattern": "traceback|exception"}
+]

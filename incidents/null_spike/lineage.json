@@ -1,0 +1,53 @@
+{
+  "components": [
+    {
+      "id": "crm_feed",
+      "type": "api",
+      "depends_on": []
+    },
+    {
+      "id": "crm_load",
+      "type": "job",
+      "depends_on": [
+        "crm_feed"
+      ]
+    },
+    {
+      "id": "crm_contacts",
+      "type": "table",
+      "depends_on": [
+        "crm_load"
+      ]
+    },
+    {
+      "id": "country_report",
+      "type": "job",
+      "depends_on": [
+        "crm_contacts"
+      ],
+      "total_column": "known"
+    }
+  ],
+  "coverage": {
+    "crm_feed": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "crm_load": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "crm_contacts": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "country_report": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

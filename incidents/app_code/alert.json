@@ -1,0 +1,13 @@
+{
+  "id": "alrt-001",
+  "time": "2026-12-23T23:05:00Z",
+  "component": "score_sessions",
+  "signal": "job_failed",
+  "metric": "rows",
+  "observed": 0,
+  "expected_range": [
+    275.4,
+    336.6
+  ],
+  "message": "score_sessions failed"
+}

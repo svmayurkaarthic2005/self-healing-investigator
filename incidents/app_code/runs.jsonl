@@ -1,0 +1,2 @@
+{"id": "run-001", "time": "2026-12-22T23:00:00Z", "component": "score_sessions", "status": "success", "rows": 306, "nulls": {}, "total": 306.0, "error": null, "inputs": ["clicks"], "code_version": "v1"}
+{"id": "run-002", "time": "2026-12-23T23:00:00Z", "component": "score_sessions", "status": "failed", "rows": 0, "nulls": {}, "total": 0.0, "error": {"category": "application", "column": null, "text": "Traceback: KeyError 'duration' in score.py line 42"}, "inputs": ["clicks"], "code_version": "v1"}

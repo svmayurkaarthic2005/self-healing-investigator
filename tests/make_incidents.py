@@ -289,7 +289,225 @@ def false_alarm(folder, rng):
     }
 
 
-BUNDLES = [sql_bug, schema_change, unknown, false_alarm]
+def cascade(folder, rng):
+    """One fault, three alerts down a chain."""
+    days = ("2026-12-22", "2026-12-23")
+    shipments = [(i + 1, days[i // 200], f"{rng.uniform(1, 40):.2f}") for i in range(400)]
+    write_csv(folder / "data/shipments.csv", ["shipment_id", "ship_date", "weight_kg"], shipments)
+
+    old = ("SELECT shipment_id, weight_kg * 2.50 AS charge\n"
+           "FROM shipments\n"
+           "WHERE ship_date = CAST($run_date AS DATE)\n")
+    new = old.replace("2.50", "25.0")
+    write_text(folder / "sql/charge_calc_old.sql", old)
+    write_text(folder / "sql/charge_calc_new.sql", new)
+
+    con = connect(folder, {"shipments": {"shipment_id": "INTEGER", "ship_date": "DATE",
+                                         "weight_kg": "DECIMAL(8,2)"}})
+    good = stats(con, old, "charge", {"run_date": days[0]})
+    bad = stats(con, new, "charge", {"run_date": days[1]})
+    bounds = around(good["total"], 0.2)
+    # a fair alert range must accept what the correct SQL gives on the faulty day
+    fixed = stats(con, old, "charge", {"run_date": days[1]})["total"]
+    assert bounds[0] <= fixed <= bounds[1] < bad["total"], (fixed, bounds, bad["total"])
+
+    def raised(aid, time, component, message):
+        return alert(aid, time, component, "wrong_metric", "total", bad["total"], bounds, message)
+
+    return {
+        "lineage": lineage([("shipments", "table", []), ("charge_calc", "job", ["shipments"]),
+                            ("billing_summary", "job", ["charge_calc"]),
+                            ("finance_report", "table", ["billing_summary"])],
+                           total_columns={"charge_calc": "charge"}),
+        "runs": [run("run-001", "2026-12-22T23:00:00Z", "charge_calc", good, ["shipments"]),
+                 run("run-002", "2026-12-23T23:00:00Z", "charge_calc", bad, ["shipments"], "v2")],
+        "changes": [
+            change("chg-001", "2026-12-23T22:10:00Z", "charge_calc", "sql", "Refresh the rate card",
+                   "charge_calc.sql", "evt-501", "sql/charge_calc_old.sql", "sql/charge_calc_new.sql"),
+            change("chg-002", "2026-12-23T22:15:00Z", "charge_calc", "code", "Deploy charge_calc v2",
+                   "charge_calc.sql", "evt-501"),
+            change("chg-003", "2026-12-23T23:10:00Z", "billing_summary", "config",
+                   "Update the job owner label", "owner", "evt-502"),
+        ],
+        "logs": {
+            "shipments": ["2026-12-23T22:00:00Z INFO load finished"],
+            "charge_calc": ["2026-12-23T23:00:00Z INFO run started",
+                            f"2026-12-23T23:00:08Z INFO run finished rows={bad['rows']}"],
+            "billing_summary": ["2026-12-23T23:15:00Z WARN input total looks wrong"],
+            "finance_report": ["2026-12-23T23:35:00Z ERROR total outside expected range"],
+        },
+        "alert": [raised("alrt-001", "2026-12-23T23:05:00Z", "charge_calc", "Charges total is far above normal"),
+                  raised("alrt-002", "2026-12-23T23:20:00Z", "billing_summary", "Billing total is far above normal"),
+                  raised("alrt-003", "2026-12-23T23:40:00Z", "finance_report", "Finance total is far above normal")],
+        "expected": answer("root_cause_found", "chg-001", "charge_calc"),
+        "totals": (good["total"], bad["total"]),
+    }
+
+
+# ---- one job over one input, for the failure classes with no SQL change -----
+
+DB_PASSWORD = "FakeDbPw000000"
+DAYS = ("2026-12-22", "2026-12-23")
+
+
+def daily(folder, rng, table, columns, types, job, query, make_row, amount=None):
+    """Write two days of input, run the job's SQL on each, and return (day one, day two) stats."""
+    rows = []
+    for day in DAYS:
+        for _ in range(rng.randint(280, 320)):
+            rows.append((len(rows) + 1, day, *make_row(day)))
+    write_csv(folder / "data" / f"{table}.csv", columns, rows)
+    write_text(folder / "sql" / f"{job}.sql", query + "\n")
+    con = connect(folder, {table: types})
+    return [stats(con, query, amount, {"run_date": d}) for d in DAYS]
+
+
+def failed(job, text, category, inputs, good):
+    """A good run yesterday and a failed one today."""
+    error = {"category": category, "column": None, "text": text}
+    return [run("run-001", "2026-12-22T23:00:00Z", job, good, inputs),
+            run("run-002", "2026-12-23T23:00:00Z", job, None, inputs, error=error)]
+
+
+def job_failed(job, good):
+    return alert("alrt-001", "2026-12-23T23:05:00Z", job, "job_failed", "rows", 0, around(good["rows"]),
+                 f"{job} failed")
+
+
+def perm_denied(folder, rng):
+    good, _ = daily(folder, rng, "ledger", ["entry_id", "entry_date", "amount"],
+                    {"entry_id": "INTEGER", "entry_date": "DATE", "amount": "DECIMAL(10,2)"}, "export_ledger",
+                    "SELECT entry_id, amount FROM ledger WHERE entry_date = CAST($run_date AS DATE)",
+                    lambda day: (f"{rng.uniform(5, 900):.2f}",))
+    text = "403 Forbidden: permission storage.objects.create denied for the export service account"
+    return {
+        "lineage": lineage([("ledger", "table", []), ("export_ledger", "job", ["ledger"])]),
+        "runs": failed("export_ledger", text, "permission", ["ledger"], good),
+        "changes": [
+            change("chg-001", "2026-12-23T15:00:00Z", "export_ledger", "permission",
+                   "Remove the storage writer role from the export service account",
+                   "roles/storage.objectCreator", "evt-601"),
+            change("chg-002", "2026-12-23T16:00:00Z", "export_ledger", "config",
+                   "Rename the job's schedule label", "schedule_label", "evt-602"),
+        ],
+        "logs": {
+            "ledger": ["2026-12-23T22:00:00Z INFO load finished"],
+            "export_ledger": ["2026-12-23T23:00:00Z INFO run started",
+                              f"2026-12-23T23:00:01Z DEBUG reading postgres://exporter:{DB_PASSWORD}@db.internal/ledger",
+                              f"2026-12-23T23:00:04Z ERROR {text}"],
+        },
+        "alert": job_failed("export_ledger", good),
+        "expected": answer("root_cause_found", "chg-001", "export_ledger", [DB_PASSWORD]),
+    }
+
+
+def rate_limit(folder, rng):
+    good, _ = daily(folder, rng, "partner_orders", ["order_id", "order_date", "amount"],
+                    {"order_id": "INTEGER", "order_date": "DATE", "amount": "DECIMAL(10,2)"}, "fetch_orders",
+                    "SELECT order_id, amount FROM partner_orders WHERE order_date = CAST($run_date AS DATE)",
+                    lambda day: (f"{rng.uniform(5, 300):.2f}",))
+    text = "429 Too Many Requests from partner_api; retry after 3600 seconds"
+    return {
+        "lineage": lineage([("partner_api", "api", []), ("fetch_orders", "job", ["partner_api"]),
+                            ("partner_orders", "table", ["fetch_orders"])]),
+        "runs": failed("fetch_orders", text, "rate_limit", ["partner_api"], good),
+        "changes": [
+            change("chg-001", "2026-12-23T12:00:00Z", "fetch_orders", "config",
+                   "Update the job description", "description", "evt-701"),
+        ],
+        "logs": {
+            "partner_api": ["2026-12-23T22:59:00Z INFO request served status=200"],
+            "fetch_orders": ["2026-12-23T23:00:00Z INFO run started",
+                             f"2026-12-23T23:00:06Z ERROR {text}"],
+        },
+        "alert": job_failed("fetch_orders", good),
+        "expected": answer("root_cause_found", None, "fetch_orders"),
+    }
+
+
+def out_of_memory(folder, rng):
+    good, _ = daily(folder, rng, "events", ["event_id", "event_date", "user_id"],
+                    {"event_id": "INTEGER", "event_date": "DATE", "user_id": "INTEGER"}, "sessionize",
+                    "SELECT event_id, user_id FROM events WHERE event_date = CAST($run_date AS DATE)",
+                    lambda day: (rng.randint(1, 90),))
+    text = "container killed: out of memory at the 2 GB limit"
+    return {
+        "lineage": lineage([("events", "table", []), ("sessionize", "job", ["events"])]),
+        "runs": failed("sessionize", text, "resources", ["events"], good),
+        "changes": [
+            change("chg-001", "2026-12-23T14:00:00Z", "sessionize", "config",
+                   "Lower the worker memory from 8 GB to 2 GB", "worker_memory", "evt-801"),
+            change("chg-002", "2026-12-23T14:30:00Z", "sessionize", "config",
+                   "Move job alerts to the new channel", "alert_channel", "evt-802"),
+        ],
+        "logs": {
+            "events": ["2026-12-23T22:00:00Z INFO files landed"],
+            "sessionize": ["2026-12-23T23:00:00Z INFO run started",
+                           f"2026-12-23T23:00:40Z ERROR {text}"],
+        },
+        "alert": job_failed("sessionize", good),
+        "expected": answer("root_cause_found", "chg-001", "sessionize"),
+    }
+
+
+def null_spike(folder, rng):
+    good, bad = daily(
+        folder, rng, "crm_contacts", ["contact_id", "load_date", "country"],
+        {"contact_id": "INTEGER", "load_date": "DATE", "country": "VARCHAR"}, "country_report",
+        "SELECT contact_id, country, CASE WHEN country IS NULL THEN 0 ELSE 1 END AS known\n"
+        "FROM crm_contacts WHERE load_date = CAST($run_date AS DATE)",
+        # on the second day the feed starts arriving mostly without a country
+        lambda day: ("" if rng.random() < (0.85 if day == DAYS[1] else 0.02) else rng.choice(["IN", "US", "DE"]),),
+        amount="known")
+    return {
+        "lineage": lineage([("crm_feed", "api", []), ("crm_load", "job", ["crm_feed"]),
+                            ("crm_contacts", "table", ["crm_load"]), ("country_report", "job", ["crm_contacts"])],
+                           total_columns={"country_report": "known"}),
+        "runs": [run("run-001", "2026-12-22T23:00:00Z", "country_report", good, ["crm_contacts"]),
+                 run("run-002", "2026-12-23T23:00:00Z", "country_report", bad, ["crm_contacts"])],
+        "changes": [
+            change("chg-001", "2026-12-23T11:00:00Z", "crm_contacts", "schema",
+                   "Add a column comment on crm_contacts.country", "country", "evt-901"),
+        ],
+        "logs": {
+            "crm_feed": ["2026-12-23T21:00:00Z INFO file delivered"],
+            "crm_load": ["2026-12-23T22:00:00Z INFO load finished"],
+            "country_report": ["2026-12-23T23:00:00Z INFO run started",
+                               f"2026-12-23T23:00:05Z INFO run finished rows={bad['rows']}"],
+        },
+        "alert": alert("alrt-001", "2026-12-23T23:05:00Z", "country_report", "wrong_metric", "total",
+                       bad["total"], around(good["total"], 0.2), "Contacts with a known country dropped"),
+        "expected": answer("insufficient_evidence", None, "crm_load"),
+    }
+
+
+def app_code(folder, rng):
+    good, _ = daily(folder, rng, "clicks", ["click_id", "click_date", "duration_ms"],
+                    {"click_id": "INTEGER", "click_date": "DATE", "duration_ms": "INTEGER"}, "score_sessions",
+                    "SELECT click_id, duration_ms FROM clicks WHERE click_date = CAST($run_date AS DATE)",
+                    lambda day: (rng.randint(20, 9000),))
+    text = "Traceback: KeyError 'duration' in score.py line 42"
+    return {
+        "lineage": lineage([("clicks", "table", []), ("score_sessions", "job", ["clicks"])]),
+        "runs": failed("score_sessions", text, "application", ["clicks"], good),
+        "changes": [
+            change("chg-001", "2026-12-23T17:00:00Z", "score_sessions", "code",
+                   "Deploy score_sessions with the refactored scoring function", "score.py", "evt-1001"),
+            change("chg-002", "2026-12-23T17:30:00Z", "score_sessions", "config",
+                   "Update the job owner label", "owner", "evt-1002"),
+        ],
+        "logs": {
+            "clicks": ["2026-12-23T22:00:00Z INFO load finished"],
+            "score_sessions": ["2026-12-23T23:00:00Z INFO run started",
+                               f"2026-12-23T23:00:03Z ERROR {text}"],
+        },
+        "alert": job_failed("score_sessions", good),
+        "expected": answer("root_cause_found", "chg-001", "score_sessions"),
+    }
+
+
+BUNDLES = [sql_bug, schema_change, unknown, false_alarm, cascade,
+           perm_denied, rate_limit, out_of_memory, null_spike, app_code]
 
 
 # ---- build -----------------------------------------------------------------

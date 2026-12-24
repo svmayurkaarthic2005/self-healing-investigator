@@ -1,0 +1,1 @@
+{"id": "chg-001", "time": "2026-12-23T11:00:00Z", "component": "crm_contacts", "kind": "schema", "summary": "Add a column comment on crm_contacts.country", "object": "country", "old_file": null, "new_file": null, "event_id": "evt-901"}

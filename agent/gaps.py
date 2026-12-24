@@ -27,7 +27,7 @@ def gaps(coverage, ranked, why_no_replay=None):
     else:
         top = ranked[0]
         if not top["flags"]["error_names_object"]:
-            missing.append(f"no error record names what {top['id']} changed")
+            missing.append(f"no run error names what {top['id']} changed")
         if top["replay"] == "not_run":
             missing.append(f"replay of {top['id']} was not run: {why_no_replay or 'no SQL to revert'}")
     if len(ranked) > 1 and ranked[0]["confidence"] == ranked[1]["confidence"] != "insufficient":
@@ -40,6 +40,11 @@ def cap(level):
     return "medium" if level == "high" else level
 
 
+def safe(name):
+    """A name from bundle data lands in a command someone will paste."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", name)
+
+
 def query(bundle, component, source):
     """The command for one gap, windowed from the last good run to the failure."""
     observed = observed_run(bundle)
@@ -48,9 +53,7 @@ def query(bundle, component, source):
     if not good and observed:
         good = last_good_run(bundle, observed["component"], observed)
     start = ts(good["time"]) if good else ts(failed) - timedelta(days=7)
-    # the component id comes from bundle data and lands in a command someone will paste
-    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", component)
-    return QUERIES[source].format(c=safe, start=start.isoformat(), end=ts(failed).isoformat())
+    return QUERIES[source].format(c=safe(component), start=start.isoformat(), end=ts(failed).isoformat())
 
 
 def outcome(bundle, coverage, result, component, source, case):
@@ -74,7 +77,7 @@ def outcome(bundle, coverage, result, component, source, case):
             found.append({"id": sim["id"], "type": "change", "component": component, "evidence": [sim["id"]],
                           "flags": {"error_names_object": errors}})
             replays[sim["id"]] = "confirmed"
-        elif changes:  # an error that names what the leading change touched
+        elif changes and source == "runs":  # an error that names what the leading change touched
             sim["text"] = f"an error naming what {changes[0]['id']} changed"
             changes[0]["flags"]["error_names_object"] = True
         else:  # an error with no change to pin it on

@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "id": "ledger",
+      "type": "table",
+      "depends_on": []
+    },
+    {
+      "id": "export_ledger",
+      "type": "job",
+      "depends_on": [
+        "ledger"
+      ]
+    }
+  ],
+  "coverage": {
+    "ledger": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "export_ledger": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  }
+}

@@ -7,6 +7,15 @@ from pathlib import Path
 from .mask import mask
 
 SOURCES = ("logs", "runs", "changes")
+CALLS = []  # tool calls since the last trace step
+
+
+class BundleError(ValueError):
+    """A bundle file is missing or unreadable. The message names it and quotes none of its content."""
+
+
+def note(tool, target):
+    CALLS.append({"tool": tool, "target": mask(target)})
 
 
 def ts(text):
@@ -26,7 +35,13 @@ def _clean(value, counts):
 
 
 def _read(path):
-    return path.read_text(encoding="utf-8", errors="replace")
+    note("read", path.name)
+    try:
+        return path.read_text(encoding="utf-8-sig", errors="replace")  # Windows editors add a BOM
+    except FileNotFoundError:
+        raise BundleError(f"missing file {mask(path.name)} in {mask(path.parent.name)}") from None
+    except OSError as e:
+        raise BundleError(f"cannot read {mask(path.name)}: {type(e).__name__}") from None
 
 
 def _code(sql):
@@ -38,14 +53,24 @@ def load(folder):
     folder = Path(folder).resolve()
     counts = {}
 
-    def as_json(text):
-        return _clean(json.loads(text), counts)
+    def as_json(text, name, line=None):
+        try:
+            return _clean(json.loads(text), counts)
+        except json.JSONDecodeError as e:
+            raise BundleError(f"bad JSON in {name} line {line or e.lineno}: {e.msg}") from None
 
     def jsonl(name):
-        return [as_json(line) for line in _read(folder / name).splitlines() if line.strip()]
+        return [as_json(text, name, n)
+                for n, text in enumerate(_read(folder / name).splitlines(), 1) if text.strip()]
 
-    lineage = as_json(_read(folder / "lineage.json"))
-    changes = jsonl("changes.jsonl")
+    lineage = as_json(_read(folder / "lineage.json"), "lineage.json")
+    alert = as_json(_read(folder / "alert.json"), "alert.json")
+    alerts = alert if isinstance(alert, list) else [alert]
+    if not alerts or len({a["id"] for a in alerts}) != len(alerts):
+        raise ValueError("alert.json needs at least one alert, each with its own id")
+    events = {name: jsonl(f"{name}.jsonl") for name in ("runs", "changes")}
+    untimed = [(name, x) for name, items in events.items() for x in items if not x.get("time")]
+    runs, changes = ([x for x in events[name] if x.get("time")] for name in ("runs", "changes"))
     sql = {}  # path relative to the bundle -> (raw, masked)
     for path in sorted((folder / "sql").glob("*.sql")):
         if path.resolve().is_relative_to(folder):  # never follow a path out of the bundle
@@ -66,17 +91,24 @@ def load(folder):
             if not line.strip():
                 continue
             time, level, text = (line.split(" ", 2) + ["", ""])[:3]
-            ts(time)  # bad input fails here
+            try:
+                ts(time)
+            except ValueError:
+                raise BundleError(f"bad line in logs/{mask(path.name)} line {number}: "
+                                  "it must start with an ISO 8601 time") from None
             logs.append({"id": f"log:{component}:{number}", "component": component,
                          "time": time, "level": level, "text": text})
 
     return {
         "folder": folder,
         "sql": {name: masked for name, (_, masked) in sql.items()},
-        "alert": as_json(_read(folder / "alert.json")),
+        "alert": alerts[0],
+        "alerts": alerts,
+        "untimed": untimed,
+        "history": jsonl("history.jsonl") if (folder / "history.jsonl").is_file() else [],
         "components": {c["id"]: c for c in lineage["components"]},
         "coverage": lineage["coverage"],
-        "runs": jsonl("runs.jsonl"),
+        "runs": runs,
         "changes": changes,
         "logs": logs,
         "masked_counts": dict(sorted(counts.items())),

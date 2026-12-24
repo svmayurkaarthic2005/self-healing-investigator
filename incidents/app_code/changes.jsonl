@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T17:00:00Z", "component": "score_sessions", "kind": "code", "summary": "Deploy score_sessions with the refactored scoring function", "object": "score.py", "old_file": null, "new_file": null, "event_id": "evt-1001"}
+{"id": "chg-002", "time": "2026-12-23T17:30:00Z", "component": "score_sessions", "kind": "config", "summary": "Update the job owner label", "object": "owner", "old_file": null, "new_file": null, "event_id": "evt-1002"}

@@ -1,0 +1,2 @@
+{"id": "run-001", "time": "2026-12-22T23:00:00Z", "component": "fetch_orders", "status": "success", "rows": 298, "nulls": {}, "total": 298.0, "error": null, "inputs": ["partner_api"], "code_version": "v1"}
+{"id": "run-002", "time": "2026-12-23T23:00:00Z", "component": "fetch_orders", "status": "failed", "rows": 0, "nulls": {}, "total": 0.0, "error": {"category": "rate_limit", "column": null, "text": "429 Too Many Requests from partner_api; retry after 3600 seconds"}, "inputs": ["partner_api"], "code_version": "v1"}

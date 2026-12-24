@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T14:00:00Z", "component": "sessionize", "kind": "config", "summary": "Lower the worker memory from 8 GB to 2 GB", "object": "worker_memory", "old_file": null, "new_file": null, "event_id": "evt-801"}
+{"id": "chg-002", "time": "2026-12-23T14:30:00Z", "component": "sessionize", "kind": "config", "summary": "Move job alerts to the new channel", "object": "alert_channel", "old_file": null, "new_file": null, "event_id": "evt-802"}

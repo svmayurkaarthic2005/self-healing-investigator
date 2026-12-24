@@ -1,0 +1,2 @@
+2026-12-23T23:00:00Z INFO run started
+2026-12-23T23:00:06Z ERROR 429 Too Many Requests from partner_api; retry after 3600 seconds

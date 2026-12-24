@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T15:00:00Z", "component": "export_ledger", "kind": "permission", "summary": "Remove the storage writer role from the export service account", "object": "roles/storage.objectCreator", "old_file": null, "new_file": null, "event_id": "evt-601"}
+{"id": "chg-002", "time": "2026-12-23T16:00:00Z", "component": "export_ledger", "kind": "config", "summary": "Rename the job's schedule label", "object": "schedule_label", "old_file": null, "new_file": null, "event_id": "evt-602"}

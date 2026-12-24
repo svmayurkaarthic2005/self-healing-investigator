@@ -50,8 +50,9 @@ def last_good_run(bundle, component, observed):
     alert = bundle["alert"]
     for run in reversed(runs_of(bundle, component)[:-1]):
         # where the signal shows, a "successful" run with a wrong value is not a good run
-        wrong = (observed and component == observed["component"]
-                 and not in_range(run.get(alert["metric"]), alert["expected_range"]))
+        value = run.get(alert["metric"])
+        wrong = (observed and component == observed["component"] and isinstance(value, (int, float))
+                 and not in_range(value, alert["expected_range"]))
         if run["status"] == "success" and not wrong:
             return run
     return None

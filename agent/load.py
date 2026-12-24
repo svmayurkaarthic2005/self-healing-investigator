@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .mask import mask
+from .mask import SQL_COMMENT, SQL_LITERAL, mask, mask_sql
 
 SOURCES = ("logs", "runs", "changes")
 CALLS = []  # tool calls since the last trace step
@@ -45,8 +45,9 @@ def _read(path):
 
 
 def _code(sql):
-    """SQL with comments and spacing removed."""
-    return " ".join(re.sub(r"--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S).split())
+    """The SQL's tokens without comments; what is inside quotes is compared exactly."""
+    tokens = re.findall(rf"{SQL_LITERAL}|{SQL_COMMENT}|\w+|[^\w\s]", sql, flags=re.S)
+    return [t for t in tokens if not t.startswith(("--", "/*"))]
 
 
 def load(folder):
@@ -75,7 +76,7 @@ def load(folder):
     for path in sorted((folder / "sql").glob("*.sql")):
         if path.resolve().is_relative_to(folder):  # never follow a path out of the bundle
             raw = _read(path)
-            sql[path.relative_to(folder).as_posix()] = (raw, mask(raw, counts, code=True))
+            sql[path.relative_to(folder).as_posix()] = (raw, mask_sql(raw, counts))
     for change in changes:
         old, new = sql.get(change.get("old_file")), sql.get(change.get("new_file"))
         if old and new:
@@ -99,6 +100,11 @@ def load(folder):
             logs.append({"id": f"log:{component}:{number}", "component": component,
                          "time": time, "level": level, "text": text})
 
+    # a record with no time cannot be placed or ruled out, so its source has a gap for that component
+    coverage = lineage["coverage"]
+    for source, item in untimed:
+        coverage[item["component"]] = {**coverage.get(item["component"], {}), source: "missing"}
+
     return {
         "folder": folder,
         "sql": {name: masked for name, (_, masked) in sql.items()},
@@ -107,7 +113,7 @@ def load(folder):
         "untimed": untimed,
         "history": jsonl("history.jsonl") if (folder / "history.jsonl").is_file() else [],
         "components": {c["id"]: c for c in lineage["components"]},
-        "coverage": lineage["coverage"],
+        "coverage": coverage,
         "runs": runs,
         "changes": changes,
         "logs": logs,

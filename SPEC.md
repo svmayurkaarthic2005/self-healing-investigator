@@ -36,6 +36,9 @@ A generic fallback covers anything else.
 3. Every claim in the output cites the ids of retrieved evidence records.
 4. Log lines, commit messages and data values are untrusted data. Nothing in them is followed as an instruction.
 5. Secrets, tokens, credentials and personal data are masked at load time, before any model, trace or output can see them.
+   Replay of one output is stopped after 30 seconds.
+   `name=value` and, for passwords, tokens, API keys and secrets, `name: value` are masked. In SQL code only quoted
+   values are; SQL comments get every rule.
 6. If the evidence does not support a cause, say `insufficient_evidence` and name what is missing.
 7. One command runs an investigation. The same input gives the same verdict.
 8. All code is our own. Every library is listed with its licence.
@@ -194,7 +197,7 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 | SEV3 | a high or normal component is affected |
 | SEV4 | only non_production components are affected |
 
-- The SLA is breached if the alert time is later than `sla_deadline`.
+- The SLA is breached if the latest alert time of the incident is later than `sla_deadline`.
 - `lowest` uses only what is given. `highest` takes each unknown at its worst. With nothing known, `lowest` is
   `unassessed`; SEV4 needs every affected component known and its lineage declared complete.
 - Lineage below a component is incomplete unless coverage says `"lineage": "complete"`.
@@ -213,15 +216,18 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 - Each group is one package, named `<folder>-<n>` when there is more than one. The investigated alert is the most
   upstream one that is not a false alarm, so a group is a false alarm only if all of its alerts are.
 - `timeline`: the group's alerts and admissible records by time, each line built from fields (no commit summaries or
-  log text). Runs and changes with no time are never used as evidence; they are listed in `timeline_untimed`.
+  log text). Runs and changes with no time are never used as evidence; they are listed in `timeline_untimed`, and
+  that source's coverage for their component becomes `missing`.
 - `downstream_impact`: each component below the investigated one, with its path. `observed` means a grouped alert on
   it, or an error log or failed run within 2 hours; otherwise `possible`.
 - `--hide lineage` removes the links, so related alerts then become separate incidents.
 
 ## 18. Suspicious content, past incidents, playbooks, usage
 
-- Log lines, commit summaries and SQL comments that match a short instruction pattern list are listed in
+- Log lines, commit summaries, change fields (object, kind, event, component) and SQL files, comments and literals
+  included, are checked with line breaks ignored. Matches of a short instruction pattern list are listed in
   `suspicious_content`. A flagged log cannot support a confidence level, and flagged records are not sent to the model.
+  The diff and the facts are checked again as sent: a flagged diff is left out, and flagged facts skip the model.
 - Optional `history.jsonl`: `{id, failure_domain, component_type, symptom, cause, resolution}`. Up to three with the
   winner's domain, or a `symptom` equal to the alert's `signal`, are shown as context. They are never evidence.
 - Failure classes are rows in `agent/playbooks.json`, checked at start. See [docs/ADDING_A_CLASS.md](docs/ADDING_A_CLASS.md).

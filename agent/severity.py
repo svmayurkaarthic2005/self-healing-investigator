@@ -49,11 +49,12 @@ def severity(bundle):
         for below, path in {name: [name], **downstream(name, components)}.items():
             paths.setdefault(below, path)
     facts, reasons = {}, []
+    latest = max(ts(a["time"]) for a in [alert, *bundle.get("group", [])])
     for name, path in paths.items():
         info = components.get(name, {})
         criticality = info.get("criticality") if info.get("criticality") in CRITICALITY else None
         deadline = info.get("sla_deadline")
-        breached = ts(alert["time"]) > ts(deadline) if deadline else None
+        breached = latest > ts(deadline) if deadline else None
         complete = bundle["coverage"].get(name, {}).get("lineage") == "complete"  # silence is not complete
         facts[name] = (criticality, breached, complete)
         sla = {None: "SLA unknown", True: "SLA breached", False: "SLA not passed at alert time"}[breached]

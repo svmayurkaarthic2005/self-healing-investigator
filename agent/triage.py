@@ -43,7 +43,8 @@ def triage(bundle):
     if run:
         day = ts(run["time"]).weekday()
         peers = [r for r in runs_of(bundle, run["component"])
-                 if r["id"] != run["id"] and r["status"] == "success" and ts(r["time"]).weekday() == day
+                 if ts(r["time"]).date() < ts(run["time"]).date() and r["status"] == "success"
+                 and ts(r["time"]).weekday() == day
                  and r.get(alert["metric"]) is not None]
         # ponytail: plain min..max of past same-weekday runs; needs a tolerance band on noisy data
         if len(peers) >= 2:

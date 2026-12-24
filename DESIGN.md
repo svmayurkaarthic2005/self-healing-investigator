@@ -126,7 +126,7 @@ reviewed, is written once, and applies nothing. The name is whatever was typed: 
 The instruction patterns are a short list. **A reworded attack will pass the flag.** What protects the decision then
 is that code, not the model, decides it.
 
-Known holes: masking is a pattern list, so a bare secret with no known prefix or `name=` gets through. CSV cells
+Known holes: masking is a pattern list, so a bare secret with no known prefix, `name=` or `name:` gets through, as does an unquoted secret in SQL code. CSV cells
 are loaded unmasked for replay, and only counts, totals, column names and masked errors leave it. Replay has no
 run-time limit.
 

@@ -48,20 +48,25 @@ SUSPICIOUS = (
 def suspicious(records):
     """[{record_id, matched_rule}] for records whose text tries to instruct."""
     return [{"record_id": r["id"], "matched_rule": name}
-            for r in records for name, pattern in SUSPICIOUS if re.search(pattern, r["text"].strip(), re.I)]
+            for r in records for name, pattern in SUSPICIOUS
+            if re.search(pattern, " ".join(r["text"].split()), re.I)]  # a line break does not hide a phrase
 
 
 RANK = {"high": 2, "medium": 1, "insufficient": 0}
 
 
 def screen(bundle):
-    """(records that read as instructions, their hits) from log lines, commit summaries and SQL comments."""
+    """(records that read as instructions, their hits) from log lines, change fields and SQL files."""
     records = [as_record(s, x) for s in ("logs", "changes") for x in bundle[s]]
+    # other places the same words could sit; a hit counts against the record they belong to
+    extra = [{"id": x["id"], "text": str(x.get(k) or "")} for x in bundle["changes"]
+             for k in ("object", "kind", "event_id", "component")]
     for name, text in sorted(bundle["sql"].items()):
         found = [(a or b).strip() for a, b in re.findall(r"--([^\n]*)|/\*(.*?)\*/", text, re.S)]
-        if found:
-            records.append(record(f"sql:{name}", "sql", "", "", None, "comment", None, ". ".join(found)))
-    hits = suspicious(records)
+        whole = re.sub(r"--|/\*|\*/", " ", text)  # literals too, and a phrase split over comment lines
+        records.append(record(f"sql:{name}", "sql", "", "", None, "comment", None, ". ".join(found) or whole))
+        extra.append({"id": f"sql:{name}", "text": whole})
+    hits = list({(h["record_id"], h["matched_rule"]): h for h in suspicious(records + extra)}.values())
     ids = {h["record_id"] for h in hits}
     return [r for r in records if r["id"] in ids], hits
 

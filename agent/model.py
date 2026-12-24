@@ -5,7 +5,7 @@ import threading
 import urllib.request
 from time import perf_counter
 
-from .causes import RANK
+from .causes import RANK, suspicious
 from .evidence import alert_record, as_record
 from .mask import mask
 from .report import DISAGREES
@@ -137,6 +137,12 @@ def apply(package, all_components):
         diff = package["candidates"][0].get("diff")
         if any(i.startswith("sql:") for i in flagged):  # its comments could carry the flagged text
             diff = None
+    # check what is actually sent, whatever file or field it came from
+    if diff and suspicious([{"id": "diff", "text": re.sub(r"(?m)^[+ -]|--|/\*|\*/", " ", diff)}]):
+        diff = None
+    if suspicious([{"id": "facts", "text": re.sub(r"\\[nrt]", " ", json.dumps(known))}]):
+        return [{"model": MODEL, "prompt": None, "response": None, "prompt_eval_count": None, "eval_count": None,
+                 "fallback": "not sent: a name in the facts reads as an instruction"}]
     cited = {i for c in package["candidates"] for i in c["evidence"]}
     text = prompt(known, [r for r in package["evidence_records"] if r["id"] not in flagged], diff, cited)
     entries, reply = [], None
@@ -179,7 +185,10 @@ def apply(package, all_components):
                           + mask(reply["summary"].strip())
                           + (DISAGREES if package.get("conflicting_evidence") else ""))
     package["summary_source"] = "model"
-    package["summary_evidence"] = reply["cited"]
+    proof = []
+    if package["verdict"] == "root_cause_found":
+        proof = [i for i in known["evidence_ids"][1:] if i not in reply["cited"]]
+    package["summary_evidence"] = reply["cited"] + proof
     return entries
 
 

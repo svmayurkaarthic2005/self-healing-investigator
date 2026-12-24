@@ -1,6 +1,7 @@
 """Replay a job's SQL on the bundle's small data to test candidates."""
 import json
 import re
+import threading
 
 import duckdb
 
@@ -12,6 +13,7 @@ from .triage import in_range, observed_run
 NOTE = ("Replay is an approximate check on sample data in DuckDB. "
         "It does not prove behaviour in production.")
 TOLERANCE = 1e-5  # 0.001 percent
+TIME_LIMIT = 30  # seconds for one replay; bundle SQL may never finish
 CATEGORIES = ((duckdb.BinderException, "schema"), (duckdb.CatalogException, "schema"),
               (duckdb.ConversionException, "data_quality"), (duckdb.ParserException, "sql"),
               (duckdb.PermissionException, "permission"))
@@ -23,7 +25,6 @@ def quote(name):
 
 def connect(folder):
     """In-memory database holding the CSVs, then sealed: no files, no network, no setting changes."""
-    # ponytail: memory is capped but run time is not; add a timer and con.interrupt() for hostile SQL
     con = duckdb.connect(config={"threads": 1, "memory_limit": "512MB"})
     for path in sorted((folder / "data").glob("*.csv")):
         if path.resolve().is_relative_to(folder):
@@ -75,6 +76,9 @@ def execute(bundle, target, sqls, day):
                 if info["type"] == "table" and name in info["depends_on"]:
                     query(con, sqls[name], day, into=table)
 
+    timer = threading.Timer(TIME_LIMIT, con.interrupt)  # an interrupted query is a duckdb.Error below
+    timer.daemon = True
+    timer.start()
     try:
         build(target)
         cursor = query(con, sqls[target], day)
@@ -87,6 +91,8 @@ def execute(bundle, target, sqls, day):
     except (duckdb.Error, ValueError, TypeError) as e:
         return {"error": describe(e)}
     finally:
+        timer.cancel()
+        timer.join()  # never interrupt a closed connection
         con.close()
 
 

@@ -2,6 +2,7 @@
 import json
 import shutil
 import sys
+import time
 import tempfile
 from pathlib import Path
 
@@ -328,6 +329,21 @@ def check_secrets_and_quoted_sql():
                 text = f"password={opening}{middle}Fake1{end}"
                 nested = mask_sql(f"/* /* */ x */ SELECT 1 WHERE {text}")
                 assert "Fake1" not in mask(text) and "Fake1" not in nested, (text, mask(text), nested)
+
+    hashes = mask("password=$2b$12$Fake1\nuser x password=$2b$12$Fake2")
+    assert "Fake" not in hashes and "user x" in hashes, hashes
+    assert "Fake1" not in mask("password=$$ab$$Fake1")
+    for sql in ("password = E'Fake1'AND 1=1", "token = $$Fake1$$AND 1=1", "password = 'a\nFake1'AND 1=1"):
+        assert "Fake1" not in mask_sql(f"WHERE {sql}"), mask_sql(f"WHERE {sql}")
+    assert "Fake1" not in mask("password='password=\nFake1"), "a name at the end of a swallowed line"
+    for text in ("token = passwd:password= Fake1", "password: token='Fake1'"):
+        assert "Fake1" not in mask(text), mask(text)
+    assert "Fake1" not in mask("password=Fake1token=")
+    start = time.time()
+    for text in ("password=" * 3000, "a=" * 20000 + "&", "key=[MASKED" * 2000, "password=" + "a: " * 20000):
+        mask("password=" + text)
+        mask_sql("password=" + text)
+    assert time.time() - start < 20, "masking must not stall on long input"
 
 
 if __name__ == "__main__":

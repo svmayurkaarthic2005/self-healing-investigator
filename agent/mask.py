@@ -3,12 +3,15 @@ import re
 
 # A quoted value ends only at a clean closing quote. Anything else falls through to "the rest of the line",
 # so a form nobody thought of hides too much rather than too little.
-_VALUE = (r"""(?!(?:[eE]?\\*["']|\$\w*\$)?\[MASKED)("""
-          r"""(?P<esc>\\+["'])(?:(?!(?<!\\)(?P=esc)(?![\w'"\\]))[^\n])*(?:(?<!\\)(?P=esc))?"""  # \"x\" in a log line
-          r"""|[eE]'(?:\\.|''|[^'\\])*'(?![\w'"\\])|\$(?P<dq>\w*)\$(?s:.*?)\$(?P=dq)\$"""
+# "passwd: pwd= x": when the first word holds another name, everything up to the real value goes too.
+# There is only one way to match the words in between, or long input would hang the backtracking.
+_VALUE = (r"""((?:(?=[^\s&;,"']*(?i:password|passwd|pwd|token|secret|key)(?:\\*["'])?\s*[=:])"""
+          r"""(?:[^\s&;,"'=:]*["']?\s*[=:]\s*(?!\s))+)?"""
+          r"""(?!(?:[eE]?\\*["']|\$\w*\$)?\[MASKED)(?:"""
+          r"""(?P<esc>\\+["'])(?:(?!(?<!\\)(?P=esc)(?![\w'"\\]))(?:(?<=[=:])\s*\n|[^\n]))*(?:(?<!\\)(?P=esc))?"""  # \"x\" in a log line
           r"""|"(?:""|\\[^"\n]|[^"\\\n])*"(?![\w'"\\])|'(?:''|\\[^'\n]|[^'\\\n])*'(?![\w'"\\])"""  # \" or \' is ambiguous
-          r"""|(?:[eE]?["']|\$\w*\$)[^\n]*"""
-          r"""|[^\s&;,"']+)""")
+          r"""|(?:[eE]?["']|\$(?:[A-Za-z_]\w*)?\$)(?:(?<=[=:])\s*\n|[^\n])*"""  # E'..', $$..$$, anything unclosed
+          r"""|[^\s&;,"']+))""")
 # the names whose values are secret, also used for the fields of a JSON record
 NAMES = {"password": r"password|passwd|pwd", "token": r"token", "key": r"api[_-]?key|(?:secret|access|private)[_-]?key|secret"}
 # Order matters: whole blocks and URLs first, so later rules never see their insides.
@@ -30,7 +33,7 @@ _RULES = [
 
 def _keep_quotes(kind):
     def new(match):  # the delimiters stay, or the SQL no longer parses
-        opening = re.match(r"""[eE]?'|"|\$\w*\$""", match["lit"]).group()
+        opening = re.match(r"""[eE]?["']|\$\w*\$""", match["lit"]).group()
         return f"{match[1]}{opening}[MASKED:{kind}]{opening.lstrip('eE')}"
     return new
 
@@ -40,7 +43,7 @@ def mask(text, counts=None, code=False):
     for kind, pattern, keep in _RULES:
         new = f"{keep}[MASKED:{kind}]"
         if code and _VALUE in pattern:  # in SQL, "a_key = b.a_key" is a join; only a quoted literal is a secret
-            pattern = pattern.replace(_VALUE, rf"""(?![eE]?["']\[MASKED|\$\w*\$\[MASKED)(?P<lit>(?s:{SQL_LITERAL})(?![\w'"\\])|["'][^\n]*)""")
+            pattern = pattern.replace(_VALUE, rf"""(?![eE]?["']\[MASKED|\$\w*\$\[MASKED)(?P<lit>(?s:{SQL_LITERAL})(?:(?![\w'"\\])|[^\n]*)|(?:[eE]?["']|\$(?:[A-Za-z_]\w*)?\$)[^\n]*)""")
             new = _keep_quotes(kind)
         text, n = re.subn(pattern, new, text)
         if n and counts is not None:

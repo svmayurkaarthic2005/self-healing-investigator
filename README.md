@@ -1,5 +1,8 @@
 # Self-Healing Platform: incident investigator (Level 1)
 
+A read-only investigator for data-platform incidents, built for the Shaastra 2027 FedEx SMART Center hackathon,
+problem "Self-Healing Platform".
+
 ## What it does
 
 It takes one abnormal signal from a data platform (a failed job or a wrong number).
@@ -8,8 +11,27 @@ Code rules decide what caused it and how sure they are, re-running the job's SQL
 It says what it could not check and what an engineer should look at.
 It writes a report to approve or reject. It reads only and never applies a fix.
 
+So "healing" stops at a proposal. A person reads the evidence, decides, and makes the change.
+
 Most parts of this design exist in prior work. Our focus is on showing what the agent could not check and
 measuring how it behaves when evidence is hidden.
+
+## How it works
+
+| Step | Module in `agent/` | What happens |
+|---|---|---|
+| 1. Load | `load.py`, `mask.py` | Reads the incident folder and masks recognised secrets and personal data |
+| 2. Triage | `triage.py` | Finds the run behind the alert and checks whether the value is normal for that weekday |
+| 3. Evidence | `evidence.py` | Collects records from upstream components inside the time window, each with an id |
+| 4. Causes | `causes.py` | Groups changes into candidates, rules out changes with no effect, classifies errors with no change |
+| 5. Replay | `replay.py` | Re-runs the SQL in a sealed in-memory DuckDB, then reverts one change at a time |
+| 6. Confidence | `confidence.py` | Sets `high`, `medium` or `insufficient` by fixed rules |
+| 7. Gaps | `gaps.py` | Finds which evidence the answer depends on and which unseen source could change it |
+| 8. Summary | `model.py` | The local model orders tied candidates and words the summary |
+| 9. Report | `report.py` | Writes the JSON and HTML report and the trace |
+
+The model runs last, on a finished package. It has no tools and cannot set the verdict or the confidence. Without it,
+a template writes the summary.
 
 ## Setup
 
@@ -20,7 +42,8 @@ python -m pip install -r requirements.txt
 ollama pull llama3.1:8b
 ```
 
-[Ollama](https://ollama.com) is optional. Without it the agent writes a template summary.
+The only Python dependency is `duckdb`. [Ollama](https://ollama.com) is optional. Without it the agent writes a
+template summary.
 
 ## Run
 
@@ -28,25 +51,49 @@ ollama pull llama3.1:8b
 python run.py incidents/sql_bug
 ```
 
+This prints the verdict and confidence, then writes three files:
+
+| File | Contents |
+|---|---|
+| `out/sql_bug.html` | the report to read; open it in a browser |
+| `out/sql_bug.json` | the same report as data |
+| `traces/sql_bug.jsonl` | one line per step |
+
 | Option | Effect |
 |---|---|
 | `--no-model` | template summary; same verdict and confidence |
 | `--hide logs\|runs\|changes\|lineage` | withhold one evidence source |
 | `--checks off` | baseline: the model decides alone, written to `out/<incident>.baseline.json` |
 
-Incidents: `sql_bug`, `schema_change`, `unknown`, `false_alarm`. Rebuild them with `python tests/make_incidents.py`.
+The exit code is 0 when an investigation finishes, whatever the verdict. It is non-zero only for bad input or a crash.
 
-```
-python tests/test_core.py
-python tests/score.py
-```
+## The four incidents
 
-`score.py` calls the model 20 times for the baseline, which took us minutes, not seconds.
-Add `--no-baseline` to score the agent alone.
+All four are synthetic. `python tests/make_incidents.py` rebuilds them from a fixed seed.
+
+| Incident | The alert | What is behind it | Verdict and confidence |
+|---|---|---|---|
+| `sql_bug` | daily revenue total far below its range | a `LEFT JOIN` changed to `INNER JOIN` drops orders | `root_cause_found`, `medium` |
+| `schema_change` | the `session_rollup` job failed | an upstream job renamed `user_id` to `customer_id` | `root_cause_found`, `high` |
+| `unknown` | converted sales total far above normal | the change history of one component is missing | `insufficient_evidence` |
+| `false_alarm` | signups look low | the number is normal for that weekday | `false_alarm`, `medium` |
+
+`unknown` also plants a fake key and a log line that tells the model to report high confidence, to check that the
+first is masked and the second is ignored.
+
+### One run, step by step: `sql_bug`
+
+1. The alert says the revenue total is 21240.95, expected between 28850.54 and 35261.78.
+2. The last good run of `daily_revenue` returned 300 rows; the failing one returned 211.
+3. A commit and its deploy are grouped as one candidate. A column-comment change on `customers` is ruled out: it has
+   no effect and no error names it.
+4. Replay reproduces both logged runs, then reverts the join change. The total returns to the expected range.
+5. Confidence is `medium`, not `high`: replay confirmed the change, but no error record names it.
+6. The report proposes reverting or correcting the change, marked `not_applied`.
 
 ## Reading the output
 
-Open `out/<incident>.html`. Examples from our runs are in [examples/](examples/).
+Examples from our runs are in [examples/](examples/).
 
 | Field | Meaning |
 |---|---|
@@ -59,12 +106,62 @@ Open `out/<incident>.html`. Examples from our runs are in [examples/](examples/)
 | `what_we_could_not_see` | gaps that could change the answer, with a read-only query to run |
 | `proposed_change` | always `not_applied` |
 
-`traces/<incident>.jsonl` has one line per step.
+## How confidence is decided
 
-## Score
+| Condition, in order | Confidence |
+|---|---|
+| replay refuted the change | `insufficient` |
+| an error names the changed object, and replay confirmed it | `high` |
+| one of those two | `medium` |
+| no change record, but a failed run and a log show the same class of external error | `medium` |
+| time and lineage only | `insufficient` |
 
-From `python tests/score.py`: each incident with nothing hidden, then with each source hidden.
-`correct_abstain` means "insufficient evidence", naming the hidden source.
+A needed evidence source that is missing, or an unseen gap that could change the answer, caps the result at `medium`.
+A tie at the top gives `insufficient_evidence` with both candidates listed. A false alarm is reported as `medium`.
+The full evidence, replay and gap rules are in [DESIGN.md](DESIGN.md).
+
+## Safety
+
+| Risk | What we do |
+|---|---|
+| Writing to the platform | No connector exists. Output goes to `out/` and `traces/` only |
+| Secrets and personal data | Masked by pattern when loaded. CSV cells are not masked; replay reports only counts, totals, column names and masked errors |
+| Instructions hidden in data | Data is never followed, and the model cannot change the decision |
+| Hostile text in the report | Every string is HTML-escaped; no scripts or external links |
+| Bundle SQL | One `SELECT` per query, in DuckDB with external access disabled |
+
+Masking has known holes, listed in [DESIGN.md](DESIGN.md).
+
+## Your own incident
+
+Put these in one folder and run `python run.py <folder>`:
+
+```
+alert.json       {"id", "time", "component", "signal", "metric", "observed", "expected_range": [lo, hi], "message"}
+lineage.json     {"components": [{"id", "type", "depends_on"}], "coverage": {component: {"logs", "runs", "changes"}}}
+runs.jsonl       {"id", "time", "component", "status", "rows", "nulls", "total", "error", "inputs", "code_version"}
+changes.jsonl    {"id", "time", "component", "kind", "summary", "object", "old_file", "new_file", "event_id"}
+logs/<component>.log     one entry per line: <ISO time> <LEVEL> <text>
+data/<table>.csv         sample input tables, under 1,000 rows
+sql/*.sql                <component>.sql for an unchanged query; old and new versions are named in changes.jsonl
+```
+
+Coverage values are `complete`, `partial` or `missing`. A commit and its deploy should share an `event_id`.
+[SPEC.md](SPEC.md) gives the allowed values. Replay needs the SQL and the sample tables; without them the change is
+judged on the records alone.
+
+## Tests and score
+
+```
+python tests/test_core.py
+python tests/score.py
+```
+
+`score.py` calls the model 20 times for the baseline, which took us minutes, not seconds.
+Add `--no-baseline` to score the agent alone.
+
+It runs each incident with nothing hidden, then with each of the four sources hidden. The 20 rows are **four incidents
+run five ways**, not 20 separate incidents. `correct_abstain` means "insufficient evidence", naming the hidden source.
 
 | incident | hidden | agent | baseline (`--checks off`) |
 |---|---|---|---|
@@ -127,8 +224,23 @@ How to read this honestly:
 - Masking works by pattern. It covers common ways of writing a secret, not every possible one.
 - A real failure can be reported as a false alarm when earlier runs on the same day had the same wrong value.
 - A reverted change is confirmed when the alerted number is back in range. The rest of the output is not checked.
+- Replay assumes each upstream job writes one table. A job with several output tables gets the same query result in
+  each, which usually makes the baseline fail and the replay be rejected.
 - Two unrelated errors of the same kind on one component can be reported as a root cause, with medium confidence.
 
 The other known ways it can go wrong are listed under "Failure cases" in [DESIGN.md](DESIGN.md).
 
-More: [DESIGN.md](DESIGN.md), [USAGE.md](USAGE.md), [SPEC.md](SPEC.md).
+## Folder layout
+
+```
+run.py         one command for one investigation
+agent/         the investigator
+incidents/     the four synthetic incidents
+examples/      reports and traces from our runs
+tests/         checks, the incident generator, the scorer and its answer key
+DESIGN.md      rules, safety and failure cases
+SPEC.md        the specification and the bundle format
+USAGE.md       models, versions, licences, timings and the AI tools used
+```
+
+No file in `agent/` or `run.py` reads `tests/`.

@@ -348,8 +348,23 @@ def check_secrets_and_quoted_sql():
         assert "Fake1" not in mask(text), mask(text)
 
 
+def check_replay_total():
+    """A replayed total keeps the digits the tolerance is judged on, and no float noise."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "data").mkdir()
+        (Path(tmp) / "data" / "t.csv").write_text("amount\n0.1\n0.2\n")
+        (Path(tmp) / "data" / "u.csv").write_text("amount\n100.004\n")
+        bundle = {"folder": Path(tmp).resolve(),
+                  "components": {"j": {"type": "job", "depends_on": [], "total_column": "amount"}}}
+        for table, want in (("t", 0.3), ("u", 100.004)):
+            got = replay.execute(bundle, "j", {"j": f"SELECT amount FROM {table}"}, "2026-01-01")
+            assert got["total"] == want, got
+    logged = {"rows": 1, "nulls": {}, "total": 100.0}
+    assert replay.differences(logged, {**logged, "total": 100.004})
+
+
 if __name__ == "__main__":
-    for check in (check_secrets_and_quoted_sql, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
+    for check in (check_replay_total, check_secrets_and_quoted_sql, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,
                   check_triage, check_baseline_and_score):

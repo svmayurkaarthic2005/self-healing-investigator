@@ -118,7 +118,8 @@ Readings used by the code:
 
 - The last good run is never the component's latest run, nor a run showing a wrong value where the signal appears.
 - Runs and changes must be no later than the failing run; log lines no later than the alert.
-- Only failed runs and ERROR/WARN lines can name a changed object. An unmatched WARN makes no candidate.
+- Only failed runs and ERROR, WARN, CRITICAL or FATAL lines can name a changed object. An unmatched WARN makes no
+  candidate.
 - A change with old and new files is harmless only if they differ in comments or whitespace. Text inside quotes is
   compared exactly; where block comments nest, only identical files are the same. Without both files, a schema, SQL
   or code change whose summary says comment or reorder is harmless.

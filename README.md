@@ -100,6 +100,8 @@ From `python tests/score.py`: each incident with nothing hidden, then with each 
 
 How to read this honestly:
 
+- **"Claims without evidence" checks the ids only.** It counts claims that cite no record or an unknown one, not
+  whether the record supports the claim.
 - **The agent's rules were built against these four incidents.** Its row shows that the rules behave as
   designed, not that they work on incidents they have not seen.
 - **`correct_abstain` is easy for the agent.** It always lists a hidden source as missing.
@@ -122,6 +124,7 @@ How to read this honestly:
 - Masking works by pattern. It covers common ways of writing a secret, not every possible one.
 - A real failure can be reported as a false alarm when earlier runs on the same day had the same wrong value.
 - A reverted change is confirmed when the alerted number is back in range. The rest of the output is not checked.
+- Two unrelated errors of the same kind on one component can be reported as a root cause, with medium confidence.
 
 The other known ways it can go wrong are listed under "Failure cases" in [DESIGN.md](DESIGN.md).
 

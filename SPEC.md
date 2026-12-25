@@ -125,10 +125,14 @@ Readings used by the code:
 
 - The last good run is never the component's latest run, nor a run showing a wrong value where the signal appears.
 - Runs and changes must be no later than the failing run; log lines no later than the alert.
-- Failed runs and ERROR/WARN lines can name a changed object, but only a runs record raises confidence: log text
-  can be forged. An unmatched WARN makes no candidate.
-- A change with old and new files is harmless only if they differ in comments or whitespace.
+- Failed runs and ERROR, WARN, CRITICAL or FATAL lines can name a changed object, and only from the changed
+  component or one that depends on it. Only a runs record raises confidence: log text can be forged. An unmatched
+  WARN makes no candidate.
+- A change with old and new files is harmless only if they differ in comments or whitespace. Text inside quotes is
+  compared exactly; where block comments nest, only identical files are the same. Without both files, a schema, SQL
+  or code change whose summary says comment or reorder is harmless.
 - The alert itself is an evidence record with source `alert`.
+- A winner with no change record proposes investigating its errors, never reverting a change.
 - A false alarm is reported with confidence `medium`.
 
 ## 12. Replay
@@ -143,6 +147,7 @@ external access is disabled and the configuration locked. Bundle SQL must be a s
 - A reverted candidate is `confirmed` if the result succeeds, is inside `expected_range` and differs from the bad
   baseline; otherwise `refuted`. A candidate with no SQL to revert is `not_run`.
 - CSV cells are not masked, so that joins still work. Only counts, totals, column names and masked error text leave replay.
+- Replay runs the masked SQL. A masked value keeps its quotes, so the query still parses.
 - The output has a `replay` section and replay evidence records, and states: "Replay is an approximate check on sample
   data in DuckDB. It does not prove behaviour in production."
 

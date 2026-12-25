@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .mask import SQL_COMMENT, SQL_LITERAL, mask, mask_sql
+from .mask import NAMES, SQL_COMMENT, SQL_LITERAL, mask, mask_sql, nested_comment
 
 SOURCES = ("logs", "runs", "changes")
 CALLS = []  # tool calls since the last trace step
@@ -30,8 +30,17 @@ def _clean(value, counts):
     if isinstance(value, list):
         return [_clean(v, counts) for v in value]
     if isinstance(value, dict):
-        return {_clean(k, counts): _clean(v, counts) for k, v in value.items()}
+        return {_clean(k, counts): _field(k, v, counts) for k, v in value.items()}
     return value
+
+
+def _field(name, value, counts):
+    # text and lists only: a number under such a name is usually a per-column count, and a dict a component
+    for kind, names in NAMES.items():
+        if value and isinstance(value, (str, list)) and re.search(rf"(?:{names})$", str(name), re.I):
+            counts[kind] = counts.get(kind, 0) + 1
+            return f"[MASKED:{kind}]"
+    return _clean(value, counts)
 
 
 def _read(path):
@@ -46,8 +55,10 @@ def _read(path):
 
 def _code(sql):
     """The SQL's tokens without comments; what is inside quotes is compared exactly."""
-    tokens = re.findall(rf"{SQL_LITERAL}|{SQL_COMMENT}|\w+|[^\w\s]", sql, flags=re.S)
-    return [t for t in tokens if not t.startswith(("--", "/*"))]
+    if nested_comment(sql):
+        return [sql]  # only an identical file counts as the same code
+    found = re.finditer(rf"{SQL_LITERAL}|{SQL_COMMENT}|\w+|[^\w\s]", sql, flags=re.S)
+    return [m.group() for m in found if not m.group().startswith(("--", "/*"))]
 
 
 def load(folder):

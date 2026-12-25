@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import tempfile
 import time
 from pathlib import Path
@@ -14,11 +15,11 @@ sys.path.insert(0, str(ROOT))
 from make_incidents import FAKE_EMAIL, FAKE_KEY, build  # noqa: E402
 
 from agent import causes, decision, evidence, model, replay, report, severity  # noqa: E402
-from agent.causes import harmless_reason, verdict  # noqa: E402
+from agent.causes import candidates, harmless_reason, verdict  # noqa: E402
 from agent.confidence import confidence  # noqa: E402
 from agent.gaps import query  # noqa: E402
 from agent.group import group, impact, timeline  # noqa: E402
-from agent.load import _code, load  # noqa: E402
+from agent.load import _clean, _code, load  # noqa: E402
 from agent.mask import mask, mask_sql  # noqa: E402
 from agent.triage import triage  # noqa: E402
 from run import baseline, investigate  # noqa: E402
@@ -810,8 +811,97 @@ def check_web_review():
         model.call = real
 
 
+def check_secrets_and_quoted_sql():
+    """Every way of writing a secret is masked; a change inside quotes is not "only comments"."""
+    for text in ("secret=Fake1", "password: Fake1", '{"password": "Fake1"}', "api_key: Fake1", "pwd='ab''Fake1'"):
+        assert "Fake1" not in mask(text), text
+    assert mask("primary key: customer_id") == "primary key: customer_id"
+    for sql in ("SELECT 'password=Fake1'", "SELECT 1 -- password = Fake1", "SELECT 1 WHERE password = 'ab''Fake1'",
+                "SELECT $$token=Fake1$$", r"SELECT E'it\'s secret=Fake1'"):
+        assert "Fake1" not in mask_sql(sql), mask_sql(sql)
+    assert mask_sql("WHERE token = 'x' AND a_key = b.a_key") == "WHERE token = '[MASKED:token]' AND a_key = b.a_key"
+    assert _clean({"Password": "Fake1", "note": "ok"}, {}) == {"Password": "[MASKED:password]", "note": "ok"}
+    for old, new in (("'a--1'", "'a--2'"), ("$$--1$$", "$$--2$$"), (r"E'a\'--1'", r"E'a\'--2'")):
+        assert _code(f"SELECT {old}") != _code(f"SELECT {new}"), old
+    assert _code("SELECT a=1 -- why\nFROM t") == _code("SELECT a = 1 /* other */ FROM t")
+
+    for name in ("db_password", "secret_key", "aws_secret_access_key"):
+        assert _clean({name: "Fake1"}, {})[name].startswith("[MASKED"), name
+    assert _clean({"password": ["Fake1"], "nulls": {"api_token": 3}}, {}) == {
+        "password": "[MASKED:password]", "nulls": {"api_token": 3}}
+    for sql in ("WHERE password = E'Fake1'", "WHERE token = $$Fake1$$", "/* /* */ password = Fake1 */ SELECT 1"):
+        assert "Fake1" not in mask_sql(sql), mask_sql(sql)
+    assert mask_sql("WHERE token = $x$Fake1$x$") == "WHERE token = $x$[MASKED:token]$x$"
+    for text in (r'password="a\"Fake1"', r'{\"password\": \"Fake1\"}', r'password="C:\" then secret=Fake1',
+                 r'password=\"Fake1'):
+        assert "Fake1" not in mask(text) and "C:" not in mask(text), mask(text)
+    assert _code("SELECT 1 /* /* */ -- */ + 1") != _code("SELECT 1 /* /* */ -- */ + 2")
+
+    # every way of opening a value, around contents that try to end it early
+    for opening, closing in (("", ""), ("'", "'"), ('"', '"'), ('\\"', '\\"'), ("E'", "'"), ("$$", "$$")):
+        for middle in ("", "ab''", 'ab""', "x\\'' ", "ab'", 'a\\"b'):
+            # in E'...' the escaped quote and the next one really do close the value, so what follows is outside it
+            if (not opening and middle) or (opening == "E'" and middle.endswith("'' ")):
+                continue
+            for end in (closing, ""):
+                text = f"password={opening}{middle}Fake1{end}"
+                nested = mask_sql(f"/* /* */ x */ SELECT 1 WHERE {text}")
+                assert "Fake1" not in mask(text) and "Fake1" not in nested, (text, mask(text), nested)
+
+    hashes = mask("password=$2b$12$Fake1\nuser x password=$2b$12$Fake2")
+    assert "Fake" not in hashes and "user x" in hashes, hashes
+    assert "Fake1" not in mask("password=$$ab$$Fake1")
+    for sql in ("password = E'Fake1'AND 1=1", "token = $$Fake1$$AND 1=1", "password = 'a\nFake1'AND 1=1"):
+        assert "Fake1" not in mask_sql(f"WHERE {sql}"), mask_sql(f"WHERE {sql}")
+    assert "Fake1" not in mask("password='password=\nFake1"), "a name at the end of a swallowed line"
+    for text in ("token = passwd:password= Fake1", "password: token='Fake1'"):
+        assert "Fake1" not in mask(text), mask(text)
+    assert "Fake1" not in mask("password=Fake1token=")
+    start = time.time()
+    for text in ("password=" * 3000, "a=" * 20000 + "&", "key=[MASKED" * 2000, "password=" + "a: " * 20000):
+        mask("password=" + text)
+        mask_sql("password=" + text)
+    assert time.time() - start < 20, "masking must not stall on long input"
+    for text in ("password = $$\nFake1$$", "password = E'a\nFake1'", "password=$x$a\nFake1$x$ ok", "token = $$$$=Fake1"):
+        assert "Fake1" not in mask(text), mask(text)
+
+
+def check_replay_total():
+    """A replayed total keeps the digits the tolerance is judged on, and no float noise."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "data").mkdir()
+        (Path(tmp) / "data" / "t.csv").write_text("amount\n0.1\n0.2\n")
+        (Path(tmp) / "data" / "u.csv").write_text("amount\n100.004\n")
+        bundle = {"folder": Path(tmp).resolve(),
+                  "components": {"j": {"type": "job", "depends_on": [], "total_column": "amount"}}}
+        for table, want in (("t", 0.3), ("u", 100.004)):
+            got = replay.execute(bundle, "j", {"j": f"SELECT amount FROM {table}"}, "2026-01-01")
+            assert got["total"] == want, got
+    logged = {"rows": 1, "nulls": {}, "total": 100.0}
+    assert replay.differences(logged, {**logged, "total": 100.004})
+
+
+def check_error_correlation():
+    """An unrelated component's error does not support a change; with no change record nothing is "reverted"."""
+    parts = {"src": {"depends_on": []}, "other": {"depends_on": []}, "sink": {"depends_on": ["src", "other"]}}
+    change = {"id": "c1", "time": "t", "component": "src", "kind": "schema", "summary": "drop", "object": "customer_id"}
+    for where, counts in (("src", True), ("sink", True), ("other", False)):
+        records = [{"id": "c1", "source": "changes", "component": "src", "text": "drop"},
+                   {"id": "e1", "source": "runs", "component": where, "kind": "failed", "text": "customer_id missing"}]
+        found, _ = candidates({"components": parts, "changes": [change]}, records)
+        assert found[0]["flags"]["error_names_object"] is counts, where
+    winner = {"change_id": None, "component": "src", "failure_class": "api_rate_limit", "description": "x"}
+    got = report.proposal("root_cause_found", winner)
+    assert "None" not in str(got) and "src" in got["description"], got
+def check_merged_masking():
+    """mask_sql hides what either branch hid: a comment opener inside $$ text still counts as a comment."""
+    for sql in ("$$/*$$pwd=Zq9secretZ*/$$apikey", "$x$$apikey: : $--$x$ PASSWD=Zq9secretZ",
+                "SELECT $$a -- b$$, x FROM t WHERE token = Zq9secretZ"):
+        assert "Zq9secretZ" not in mask_sql(sql), sql
+
+
 if __name__ == "__main__":
-    for check in (check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
+    for check in (check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,
                   check_triage, check_baseline_and_score):

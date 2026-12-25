@@ -87,7 +87,7 @@ def execute(bundle, target, sqls, day):
         total_column = components[target].get("total_column")
         total = sum(r[columns.index(total_column)] or 0 for r in rows) if total_column else len(rows)
         nulls = {c: sum(r[i] is None for r in rows) for i, c in enumerate(columns)}
-        return {"rows": len(rows), "nulls": {c: n for c, n in nulls.items() if n}, "total": round(float(total), 2)}
+        return {"rows": len(rows), "nulls": {c: n for c, n in nulls.items() if n}, "total": round(float(total), 9)}  # drops float noise only
     except (duckdb.Error, ValueError, TypeError) as e:
         return {"error": describe(e)}
     finally:

@@ -45,9 +45,12 @@ The report shows that diff, and labels commit summaries as the author's descript
 - Change records sharing an `event_id` are one candidate. A log line with the same component and time as a
   change counts as its echo.
 - A change is ruled out if it has no behavioural effect and no error record names its object. When old and new
-  files exist, they decide this, not the commit summary.
-- Failed runs and ERROR/WARN lines can name a changed object, but only the run's own error raises confidence.
-  Errors with no change record become playbook candidates, from the classes in `agent/playbooks.json`.
+  files exist, they decide this, not the commit summary. Text inside quotes is compared exactly, and where block
+  comments nest only identical files count as the same code. Without both files the summary decides: one that says
+  comment or reorder counts as no effect.
+- Failed runs and ERROR, WARN, CRITICAL or FATAL lines can name a changed object, and only from the changed
+  component or one that depends on it; only the run's own error raises confidence. Errors with no change record
+  become playbook candidates, from the classes in `agent/playbooks.json`.
 
 ## Confidence rules
 
@@ -56,7 +59,7 @@ The report shows that diff, and labels commit summaries as the author's descript
 | replay refuted | insufficient |
 | a failed run's error names the changed object, and replay confirmed | high |
 | one of the two | medium |
-| no change record, but a failed run and a log show the same external error | medium |
+| no change record, but a failed run and a log show the same class of external error | medium |
 | time and lineage only | insufficient |
 
 A `missing` source that the claim needs, or a run and log that disagree on a cited record, caps the result at medium, and so does any listed unseen gap. A tie at
@@ -74,6 +77,9 @@ because no object changed and there is nothing to replay. With only one of the t
 4. A baseline that does not match gives `replay_rejected`. A rejected replay is never evidence.
 5. Revert one candidate at a time. It is `confirmed` if the result succeeds, lands inside `expected_range` and
    differs from the bad baseline; otherwise `refuted`. A candidate with no SQL is `not_run`.
+
+Replay runs the masked SQL. A query whose result depends on a masked value will usually fail to match its
+baseline, and the replay is then rejected.
 
 Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.
 
@@ -126,9 +132,16 @@ reviewed, is written once, and applies nothing. The name is whatever was typed: 
 The instruction patterns are a short list. **A reworded attack will pass the flag.** What protects the decision then
 is that code, not the model, decides it.
 
-Known holes: masking is a pattern list, so a bare secret with no known prefix, `name=` or `name:` gets through, as does an unquoted secret in SQL code. CSV cells
-are loaded unmasked for replay, and only counts, totals, column names and masked errors leave it. Replay has no
-run-time limit.
+**What is masked.** Private key blocks, passwords inside URLs, bearer tokens, keys with a known prefix, email
+addresses, phone numbers, and the value after a password, token, secret or API key name (`name=value`,
+`name: value`, `"name": "value"`). In SQL code only a quoted value counts, because `a_key = b.a_key` is a join;
+comments get every rule. A quoted value that does not close cleanly takes the rest of its line with it, so some
+ordinary text can be hidden too.
+
+**Known holes.** Masking is a pattern list. A bare secret with no known prefix or name gets through, and so does a
+number or nested object under a secret-like field name. Unusual quoting split over lines can leave part of a value
+visible. CSV cells are loaded unmasked for replay, and only counts, totals, column names and masked errors leave
+it. A replay that runs longer than 30 s is interrupted.
 
 ## Failure cases
 
@@ -139,8 +152,19 @@ run-time limit.
   real failed run with a matching error it can raise a no-change candidate to medium. A forged run record is trusted.
 - **Last good run is a heuristic.** An upstream job that succeeded with bad output for several days moves the
   window past the change that broke it.
-- **Weekday false alarms use the minimum and maximum of past runs.** Noisy data needs a tolerance band.
+- **Weekday false alarms use the minimum and maximum of past runs.** Noisy data needs a tolerance band. Earlier
+  runs from the same day are included, so two broken runs that morning can turn a real failure into a false alarm.
+- **Replay checks one number.** A revert is confirmed when the alerted metric is back in range and the output
+  differs from the failing one. Lost rows or new nulls are not noticed unless the alert is about them.
+- **A commit summary can rule out a change** when the bundle has no old and new files for it.
+- **Runs need to record the alerted metric.** Without it no earlier run counts as good where the signal appears,
+  and replay is skipped.
 - **Echo matching uses equal timestamps.** Real log lines and change records rarely match to the second.
+- **The run behind an alert is guessed.** It is the nearest upstream run that failed or shows the alerted value, so
+  a healthy job with the same number can be picked and the real change left out of the evidence.
+- **Two unrelated errors can look like one.** The failed run and the log line are matched by error class and
+  component, not by the resource they name. A 403 from one service and a permission error from another, on the
+  same job, still reach medium.
 - **Replay covers SQL only.** Configuration, permission, infrastructure and application changes are `not_run`.
 
 ## Prior work and what is ours

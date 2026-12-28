@@ -82,6 +82,7 @@ The code, tests, synthetic incidents and documents in this repository were writt
 (model Claude Sonnet 5.6), working from written instructions given by the team in phases. The team chose the
 architecture, the rules and the scope. Where an instruction left something open, the tool made a choice and
 recorded it in [SPEC.md](SPEC.md). ChatGPT, Gemini and an automated security reviewer were also asked to review
-the code, and Claude Code fixed problems they found.
+the code, and Claude Code fixed problems they found. The web page's layout follows a mock-up from Google Stitch, made
+from a text description of the screen; no Stitch code is in the repository.
 
 At run time the only model used is the local `llama3.1:8b`. It does not decide the verdict or confidence.

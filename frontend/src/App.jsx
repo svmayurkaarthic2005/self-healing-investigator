@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 const SOURCES = ['logs', 'runs', 'changes', 'lineage']
 const VERDICT = { root_cause_found: 'Root cause found', insufficient_evidence: 'Insufficient evidence',
                   false_alarm: 'False alarm' }
+// a shape beside each verdict, so it does not rest on colour alone
+const ICON = { root_cause_found: '●', insufficient_evidence: '?', false_alarm: '✓', none: '○' }
 const folderOf = (report) => report.input_folder.split(/[\\/]/).pop()
 const severity = ({ lowest, highest }) =>
   lowest === highest ? lowest : lowest === 'unassessed' ? `unassessed, could be ${highest}` : `${lowest} to ${highest}`
@@ -77,17 +79,19 @@ export default function App() {
   return (
     <div className="page">
       <header>
-        <h1>Incident investigator</h1>
         <p>READ-ONLY · NO PLATFORM WRITES · FIXES ARE NEVER APPLIED</p>
+        <h1>Incident investigator</h1>
       </header>
 
       <nav aria-label="Incidents">
+        <h2>Incidents <span className="count">{state.incidents.length}</span></h2>
         {state.incidents.map((name) => {
           const last = latest(reportsOf(name))
           return (
             <button key={name} className={name === current ? 'item active' : 'item'} onClick={() => choose(name)}>
               <span>{name}</span>
               <small className={`dot ${last?.verdict ?? 'none'}`}>
+                <span aria-hidden="true">{ICON[last?.verdict ?? 'none']} </span>
                 {last ? VERDICT[last.verdict] : 'not investigated'}
               </small>
             </button>
@@ -132,9 +136,11 @@ export default function App() {
 
         {report && (
           <>
-            <section className="alert">
-              <span>{report.alert.component}</span>
-              {report.alert.text}
+            <section className={report.verdict === 'false_alarm' ? 'alert calm' : 'alert'}>
+              <strong>
+                <span aria-hidden="true">⚠ </span>{report.verdict === 'false_alarm' ? 'The alert' : 'What broke'}
+              </strong>
+              <code>{report.alert.component}</code>: {report.alert.text}
             </section>
 
             <dl className="status">
@@ -144,7 +150,11 @@ export default function App() {
                 <dt>Severity</dt>
                 <dd>{severity(report.severity)}</dd>
               </div>
-              <div><dt>Decision</dt><dd>{report.status}</dd></div>
+              <div>
+                <dt>Decision</dt>
+                <dd className={report.decision ? '' : 'waiting'}>{report.status}</dd>
+                <small>{report.decision ? 'recorded, nothing applied' : 'waiting for a person'}</small>
+              </div>
               <div><dt>Round</dt><dd>{report.round} of 3</dd></div>
             </dl>
 
@@ -153,9 +163,12 @@ export default function App() {
                 <h2>{report.why ? 'Likely cause' : 'What the evidence shows'}</h2>
                 <p>{report.why ? report.why.claim : report.summary}</p>
                 {report.explanation && <p>{report.explanation}</p>}
+                <h3>{report.why ? 'Supporting evidence' : 'Evidence'}</h3>
                 <p className="ids">{chips((report.why ?? report.what_broke).evidence)}</p>
-                <h3>Proposed change: NOT APPLIED</h3>
-                <p>{report.change}</p>
+                <div className="change">
+                  <h3>Proposed change <span className="badge">NOT APPLIED</span></h3>
+                  <p>{report.change}</p>
+                </div>
                 {report.missing.length > 0 && (
                   <details>
                     <summary>Still unknown ({report.missing.length})</summary>
@@ -207,13 +220,13 @@ function Decision({ report, by, setBy, busy, act, model, answered }) {
       ) : (
         <>
           <label>Your name<input value={by} onChange={(e) => setBy(e.target.value)} /></label>
-          <label>Reason<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <label>Reason<textarea rows="2" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           {report.verdict !== 'root_cause_found' && (
             <p className="small">Approve will be refused: there is no root cause to approve.</p>
           )}
           <div className="row">
-            <button disabled={!ready} onClick={() => send('approve')}>Approve (record only)</button>
-            <button disabled={!ready} onClick={() => send('reject')}>Reject</button>
+            <button className="approve" disabled={!ready} onClick={() => send('approve')}>Approve (record only)</button>
+            <button className="reject" disabled={!ready} onClick={() => send('reject')}>Reject</button>
           </div>
           {report.round < 3 && (
             <>

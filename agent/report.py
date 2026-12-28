@@ -126,10 +126,17 @@ def stem(p):
     return filename(p["incident"]) + (f".r{p['round']}" if p["round"] > 1 else "")
 
 
+def quoted(path):
+    """One argument as PowerShell and as sh spell it. Single quotes stop both reading ; $ ( ) backticks and spaces."""
+    doubled = re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", path)  # PowerShell ends a string at curly quotes too
+    return f"'{doubled}'", "'" + path.replace("'", "'\\''") + "'"
+
+
 def again_command(p):
-    folder = p["input_folder"]
-    folder = f'"{folder}"' if " " in folder else folder
-    return f"python run.py {folder} --again out/{stem(p)}.json"
+    """One line, or one for each shell when the folder name holds a quote, which the two escape differently."""
+    out = quoted(f"out/{stem(p)}.json")[0]  # stem() leaves only safe characters, so both shells spell it alike
+    ps, sh = (f"python run.py {folder} --again {out}" for folder in quoted(p["input_folder"]))
+    return ps if ps == sh else f"PowerShell: {ps}\nsh: {sh}"
 
 
 def _table(head, rows):
@@ -214,7 +221,7 @@ def render(p, decided=None):
                       for x in p["downstream_impact"] if x["status"] == status])
 
     sha = digest(serialize(p))
-    line = 'python run.py --decide out/{}.json {} --by "your name" --reason "your reason"{} --expect-sha {}'
+    line = 'python run.py --decide \'out/{}.json\' {} --by "your name" --reason "your reason"{} --expect-sha {}'
     words = [("approve", ""), ("reject", "")] + ([("investigate", ' --question "what to check"')]
                                                  if p["round"] < ROUNDS else [])
     commands = "".join(f"<pre>{_e(line.format(stem(p), word, extra, sha))}</pre>" for word, extra in words)

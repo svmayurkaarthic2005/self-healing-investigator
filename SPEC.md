@@ -1,4 +1,4 @@
-# Self-Healing Platform: Level 1 spec
+# Self-Healing Platform: Level 2 spec
 
 Shaastra 2027, FedEx SMART Center hackathon.
 
@@ -35,15 +35,15 @@ A generic fallback covers anything else.
 2. No hard-coding. No incident name, table name, filename or expected answer may appear in `agent/`.
 3. Every claim in the output cites the ids of retrieved evidence records.
 4. Log lines, commit messages and data values are untrusted data. Nothing in them is followed as an instruction.
-5. Secrets, tokens, credentials and personal data are masked at load time, before any model, trace or output can see them.
-   Replay of one output is stopped after 30 seconds.
-   `name=value` and, for passwords, tokens, API keys and secrets, `name: value` are masked. In SQL code only quoted
-   values are; SQL comments get every rule.
+5. Secrets, tokens, credentials and personal data are masked at load time, by pattern, before any model, trace or
+   report sees them. `name=value` and, for passwords, tokens, API keys and secrets, `name: value` are masked. In SQL
+   code only quoted values are; SQL comments get every rule. CSV cells are loaded unmasked for replay: of them, the
+   report shows counts, totals and sample rows whose text is hidden (section 12).
 6. If the evidence does not support a cause, say `insufficient_evidence` and name what is missing.
 7. One command runs an investigation. The same input gives the same verdict.
-8. All code is our own. Every library is listed with its licence.
+8. Every library is listed with its licence.
 
-## 4. Architecture (frozen, do not redesign)
+## 4. Architecture
 
 - Plain Python gathers evidence in one pass. **Code rules decide verdict and confidence.**
 - A local model (Ollama, `llama3.1:8b`) only orders equal candidates and writes a summary.
@@ -58,20 +58,27 @@ no other dependency without asking first.
 ## 6. Layout
 
 ```
-run.py
-agent/__init__.py, load.py, mask.py, triage.py, evidence.py, causes.py,
-      confidence.py, replay.py, gaps.py, severity.py, group.py, model.py, report.py, playbooks.json, decision.py
-incidents/<name>/
+run.py, run_all.py, run_all.ps1, run_all.sh
+agent/__init__.py, load.py, mask.py, triage.py, evidence.py, causes.py, confidence.py, replay.py, gaps.py,
+      severity.py, group.py, proposal.py, model.py, report.py, decision.py, playbooks.json
+incidents/<name>/   examples/   docs/
 tests/make_incidents.py, expected.json, test_core.py, score.py
 out/  traces/        (generated)
-requirements.txt, .gitignore, README.md
+requirements.txt, .gitignore, README.md, DESIGN.md, SPEC.md, USAGE.md
 ```
 
 ## 7. Command
 
 ```
 python run.py incidents/<name> [--no-model] [--hide logs|runs|changes|lineage] [--checks on|off]
+python run.py incidents/<name> --again out/<report>.json [--no-model]
+python run.py --decide out/<report>.json approve|reject|investigate --by "<name>" --reason "<text>"
+python run_all.py [folder] [--no-model] [--copy-to <dir>]
 ```
+
+`run_all` runs every bundle in its own process, stops one after 900 seconds, asks Ollama only if it answers, and
+writes `out/index.html`. `run_all.ps1` and `run_all.sh` need Python 3.11 or newer, make `.venv`, install `duckdb` and
+call it.
 
 Exit code 0 when an investigation finishes, whatever the verdict.
 Non-zero only for bad input or a crash.
@@ -110,15 +117,24 @@ Optional, per component in `lineage.json`: `criticality` (`critical | high | nor
 Verdicts: `root_cause_found`, `insufficient_evidence`, `false_alarm`.
 
 `tests/expected.json` holds, per bundle: `verdict`, `root_cause_change_id` (or null),
-`first_component`, `forbidden_strings`. No file in `agent/` or `run.py` reads `tests/`.
+`first_component`, `forbidden_strings`; optionally `held_out` (written after the rules) and `also` (the answers for
+further alert groups). No file in `agent/` or `run.py` reads `tests/`.
 Rebuild bundles and key with `python tests/make_incidents.py` (fixed seed).
 
 ## 11. Confidence and admissibility
 
 `replay` is `confirmed`, `refuted` or `not_run`. Confidence is `high`, `medium` or `insufficient`.
-Rules in order: refuted gives insufficient; a failed run's error naming the object plus a confirmed replay gives high;
-either one alone gives medium; otherwise insufficient. `missing` coverage on a needed source, or a conflict in cited records, caps at medium.
-A tie at the top gives `insufficient_evidence`.
+
+A change **explains** an error when it sits between its component's last successful run and the first failed run whose
+own error shares a word with the change's object or summary. Two or more shared words blame the change. Exactly one
+leaves it `insufficient`, as does the errors-only candidate beside it, and no report then says there is no change
+record. Common words and the component's own name do not count.
+
+Rules in order: refuted gives insufficient; a failed run's error that names the object or shares two words, plus a
+confirmed replay, gives high; any one of those three gives medium; an errors-only candidate whose class shows in both
+a failed run and a log gives medium; otherwise insufficient. `missing` coverage on a needed source, or a conflict in
+cited records, caps at medium. A tie at the top gives `insufficient_evidence`. An errors-only candidate is
+insufficient when the change history is missing.
 
 A record is admissible only from the alert component or upstream of it, after that component's last good run.
 Readings used by the code:
@@ -148,8 +164,11 @@ external access is disabled and the configuration locked. Bundle SQL must be a s
 - Baselines: old SQL against the last good run, new SQL against the failing run. Rows and nulls exact, total within
   0.001 percent, failures by category and column. A mismatch gives `replay_rejected`, and no replay evidence.
 - A reverted candidate is `confirmed` if the result succeeds, is inside `expected_range` and differs from the bad
-  baseline; otherwise `refuted`. A candidate with no SQL to revert is `not_run`.
-- CSV cells are not masked, so that joins still work. Only counts, totals, column names and masked error text leave replay.
+  baseline; otherwise `refuted`. A candidate with no SQL to revert is `not_run`. One replay is stopped after 30 seconds.
+- CSV cells are not masked, so that joins still work. Counts, totals, column names, masked error text and, for
+  `measured_impact`, up to five sample rows each of added, removed and changed leave replay. A sample row hides all
+  text, columns named like personal, secret, birth or identity fields, numbers of 100,000,000 or more outside columns
+  named like a count or total, and dates more than 10 calendar years before the run.
 - Replay runs the masked SQL. A masked value keeps its quotes, so the query still parses.
 - The output has a `replay` section and replay evidence records, and states: "Replay is an approximate check on sample
   data in DuckDB. It does not prove behaviour in production."
@@ -273,13 +292,14 @@ downstream of it, and every alerted component.
 ## 21. Human gate
 
 ```
-python run.py --decide out/<incident>.json approve|reject --by "<name>" --reason "<text>" [--expect-sha <hash>]
+python run.py --decide out/<incident>.json approve|reject|investigate --by "<name>" --reason "<text>" [--expect-sha <hash>] [--question "<text>"]
 ```
 
 - Writes `out/<incident>.decision.json`: decision, by, reason, time (UTC), report_sha256, verdict, confidence,
-  proposed_change. Name and reason are masked. The report is never modified and nothing is applied.
-- Exit code 2 when a decision file already exists, the report cannot be read, the hash differs from
-  `--expect-sha`, or approve is asked and the verdict is not `root_cause_found`.
+  proposed_change, and the question for `investigate`. Name, reason and question are masked. The report is never modified and nothing is applied.
+- Exit code 2 when a decision file already exists, the report cannot be read or has changed, an input file has
+  changed, the hash differs from `--expect-sha`, approve is asked and the verdict is not `root_cause_found`, or a
+  fourth round is asked.
 - The page prints the report's SHA-256 and both commands.
 
 ## 22. Bundle format and folder scoring
@@ -291,6 +311,29 @@ python run.py --decide out/<incident>.json approve|reject --by "<name>" --reason
 - A missing required file, bad JSON, a log line without a time or an unreadable CSV stops with one line naming the
   file and exit code 1. A JSON object that lacks a field is not yet named by file.
 
-## 23. Not yet specified
+## 23. Proposed change and measured impact
+
+`agent/proposal.py`, rules only. `proposed_change` always has `type` (`sql`, `code`, `config`, `infrastructure`,
+`permission`, `wait`, `escalate`, `no_change`), `target`, `current_value`, `proposed_value`, `patch`, `description`,
+`risk`, `rollback`, `validation_steps`, `impact`, `owner_action` and `status`, which says it is not applied. A value
+the records do not give is written as `unknown`. Nothing in it is executed.
+
+- A permission proposal names an account only if the change's summary or the failed run's error names it. A name in a
+  log line alone is not used; a validation step then asks the reviewer to find the account.
+- A retry time in an error is used up to 86,400 seconds. A longer one is reported as out of range and no time is given.
+
+`measured_impact` applies to a SQL revert whose replay ran: rows added, removed and changed, columns added, removed
+and renamed, sample rows, warnings, and what was not checked. It never changes the verdict or confidence.
+
+## 24. Review rounds and examples
+
+- `investigate` needs `--question`. `--again` runs the next round from a report that was sent back, into
+  `out/<incident>.r<n>.json`; earlier rounds are only read. The question is recorded and takes no part in the analysis.
+- There are three rounds. The third names whom to escalate to.
+- Printed commands put each path in single quotes. A folder name that holds a quote gets one line for PowerShell and
+  one for `sh`, because they escape it differently.
+- `examples/` holds the reports, traces and index made by `run_all --no-model --copy-to examples`.
+
+## 25. Not yet specified
 
 - Whether `--hide` may be repeated. One value is accepted.

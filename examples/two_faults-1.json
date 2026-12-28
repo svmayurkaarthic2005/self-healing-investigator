@@ -269,20 +269,21 @@
   "proposed_change": {
     "status": "not_applied",
     "type": "permission",
-    "description": "Undo change chg-001 on post_ledger: grant journal to unknown: no record names the account again (author's description: \"Revoke SELECT on journal from ledger_writer\").",
-    "target": "journal on post_ledger; the bundle holds no copy of it; principal: unknown: no record names the account",
-    "current_value": "unknown: no record names the account does not have journal (author's description: \"Revoke SELECT on journal from ledger_writer\")",
-    "proposed_value": "journal granted to unknown: no record names the account again",
+    "description": "Undo change chg-001 on post_ledger: grant journal to the affected account (unknown: not read from a change or run record) again (author's description: \"Revoke SELECT on journal from ledger_writer\").",
+    "target": "journal on post_ledger; the bundle holds no copy of it; principal: the affected account (unknown: not read from a change or run record)",
+    "current_value": "the affected account (unknown: not read from a change or run record) does not have journal (author's description: \"Revoke SELECT on journal from ledger_writer\")",
+    "proposed_value": "journal granted to the affected account (unknown: not read from a change or run record) again",
     "patch": "unknown: the bundle holds no before and after file for chg-001",
     "impact": "Downstream of post_ledger: trial_balance (criticality critical, SLA 2026-12-24T06:00:00Z).",
     "owner_action": "unknown: lineage records no owner for post_ledger; ask the team that runs it. Needed only if you cannot change post_ledger yourself.",
-    "risk": "Restoring the role journal grants access again to unknown: no record names the account: everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: trial_balance.",
+    "risk": "Restoring the role journal grants access again to the affected account (unknown: not read from a change or run record): everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: trial_balance.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on post_ledger.",
-      "Read the current state: `SELECT member, role FROM role_bindings WHERE role = 'journal';` (use your platform's table if it differs; the bundle holds no live state). Expected: unknown: no record names the account is absent before the fix and listed after it.",
+      "Find which account lost it: `SELECT summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: the change's description. If it names no account, ask the permission history which one post_ledger runs as. Do not take the name from a log line.",
+      "Read the current state: `SELECT member, role FROM role_bindings WHERE role = 'journal';` (use your platform's table if it differs; the bundle holds no live state). Expected: the affected account (unknown: not read from a change or run record) is absent before the fix and listed after it.",
       "After the fix, run post_ledger and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'post_ledger' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 263.7 and 322.3 (it was 0), and no \"permission denied for table journal: role ledger_writer has no SELECT\" error."
     ],
-    "rollback": "Remove journal from unknown: no record names the account again."
+    "rollback": "Remove journal from the affected account (unknown: not read from a change or run record) again."
   },
   "measured_impact": {
     "status": "not_measured",

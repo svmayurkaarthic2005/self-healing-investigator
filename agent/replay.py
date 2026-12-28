@@ -306,21 +306,34 @@ HIDDEN = re.compile(rf"(?:{'|'.join(NAMES.values())}|(?P<personal>name|e?mail|ph
                     re.I)
 
 
-LONG = 10 ** 9  # a number this long can be a phone or account number
+# identity and birth columns, wherever the words sit in the name (nationalId is read as national_id)
+PERSONAL = re.compile(r"birth|passport|aadha?ar|social_?security|(?<![a-z])(?:dob|bday|born|ssn|iban)(?![a-z])|"
+                      r"(?:national|tax|voter|licen[cs]e)_?(?:id|no|num)|(?:account|card)_?(?:no|num)")
+QUANTITY = re.compile(r"(?<![a-z])(?:count|cnt|total|sum|amount|amt|rows|revenue|sales|price|cost|bytes|size|qty|"
+                      r"quantity|volume|balance)(?![a-z])")
+LONG = 10 ** 8  # nine digits or more can be an identity, phone or account number, unless the column counts something
+# ponytail: a date of birth under another column name and under 10 years old still shows
+OLD = 10  # years: a date this far before the run is more likely a birth date than part of the run
 
 
-def shown(columns, row):
-    """A sample row. Short numbers, dates and empty values show; no text does, as any of it could be a name."""
+def shown(columns, row, day=None):
+    """A sample row of the run on `day`. Short numbers, recent dates and empty values show; no text does, as any of
+    it could be a name."""
     def one(column, value):
+        words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", column).lower()
         if value is not None and (found := HIDDEN.search(column)):
             return "[MASKED:personal]" if found["personal"] else "[MASKED:secret]"
+        if value is not None and PERSONAL.search(words):
+            return "[MASKED:personal]"
         if value is None or isinstance(value, bool) or value == "NaN":
             return value
         if isinstance(value, (int, float, Decimal)):
-            if abs(value) >= LONG:
+            if abs(value) >= LONG and not QUANTITY.search(words):
                 return "[MASKED:number]"
             return str(value) if isinstance(value, Decimal) else value
-        if isinstance(value, (date, time)):
+        if isinstance(value, date):  # a timestamp is one too
+            return str(value) if day and value.year >= day.year - OLD else "[MASKED:date]"
+        if isinstance(value, time):
             return str(value)
         marked = mask(str(value))  # say which kind of secret it was, when the whole value is one
         return marked if re.fullmatch(r"\[MASKED:\w+\]", marked) else "[MASKED:text]"
@@ -410,11 +423,12 @@ def measure(bundle, replayed, kept, winner):
             new = {r[columns.index(key)]: r for r in rows}
             changed = [(r, new[r[before.index(key)]]) for r in had
                        if r[before.index(key)] in new and new[r[before.index(key)]] != r]
+        day = date.fromisoformat(found["day"]) if found["day"] else None
         found |= {"rows_added": sum(added.values()), "rows_removed": sum(removed.values()), "key": key or "",
                   "rows_changed": len(changed) if key else "not counted: no column ending _id is unique in both",
-                  "samples": {"added": [shown(columns, r) for r in first_of(rows, added)],
-                              "removed": [shown(before, r) for r in first_of(had, removed)],
-                              "changed": [{"current": shown(before, a), "reverted": shown(columns, b),
+                  "samples": {"added": [shown(columns, r, day) for r in first_of(rows, added)],
+                              "removed": [shown(before, r, day) for r in first_of(had, removed)],
+                              "changed": [{"current": shown(before, a, day), "reverted": shown(columns, b, day),
                                            "differs": [c for c in columns if c in before  # hidden text looks alike
                                                        and a[before.index(c)] != b[columns.index(c)]]}
                                           for a, b in changed[:SAMPLES]]}}

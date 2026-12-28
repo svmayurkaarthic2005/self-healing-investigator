@@ -21,6 +21,7 @@ DEFAULT = ROWS.get("default", {})
 CHANGES = "read_json_auto('changes.jsonl')"
 RUNS = "read_json_auto('runs.jsonl')"
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+LONGEST_WAIT = 86400  # seconds; a retry time beyond a day is reported as out of range, not waited for
 
 
 def proposal(verdict, winner, components=None, bundle=None, records=(), gaps=(), unseen=(), check=None,
@@ -135,9 +136,10 @@ def _revert(winner, bundle, errors, replayed):
                   {"id": change_id, "component": component, "kind": "config", "summary": winner["description"]})
     default = _row("default")
     said = _said(winner, errors)
-    found = next((m for text in [change["summary"], *(r["text"] for r in said)]
-                  if (m := re.search(default["principal"], text, re.I))), None)
-    principal = found[1] if found else "unknown: no record names the account"
+    # anyone who can write a log line could name an account there, so a name found only in logs is never granted anything
+    supported = [change["summary"], *(r["text"] for r in said if r["source"] == "runs")]
+    found = next((m for text in supported if (m := re.search(default["principal"], text, re.I))), None)
+    principal = found[1] if found else "the affected account (unknown: not read from a change or run record)"
     kind = change["kind"]
     if kind == "permission" and not re.search(default["removal"], change["summary"], re.I):
         kind = "other_permission"
@@ -153,6 +155,10 @@ def _revert(winner, bundle, errors, replayed):
 
     steps = [f"Confirm which change this undoes: `SELECT id, time, component, summary FROM {CHANGES} WHERE id = "
              f"'{safe(change_id)}';` Expected: one row, on {component}."]
+    if not found and change["kind"] == "permission":
+        steps.append(f"Find which account lost it: `SELECT summary FROM {CHANGES} WHERE id = '{safe(change_id)}';` "
+                     f"Expected: the change's description. If it names no account, ask the permission history which "
+                     f"one {component} runs as. Do not take the name from a log line.")
     proof = next((r for r in replayed.get("reverts", []) if r["candidate"] == winner.get("id")
                   and r["status"] == "confirmed"), None)
     if proof and "old_text" in change:
@@ -190,7 +196,11 @@ def _outside(winner, bundle, errors):
     said = _said(winner, errors)
     quoted = f'"{_message(said[0])}" ({said[0]["id"]}, {said[0]["time"]})' if said else (
         f"unknown: no error record was kept for the {name} errors")
-    retry = next(((r, int(m[1])) for r in said if (m := re.search(row["retry_after"], r["text"], re.I))), None)
+    asked = next(((r, m[1].lstrip("0") or "0") for r in said
+                  if (m := re.search(row["retry_after"], r["text"], re.I))), None)
+    # length first: the text can hold more digits than int() or a date can take
+    too_long = bool(asked) and (len(asked[1]) > len(str(LONGEST_WAIT)) or int(asked[1]) > LONGEST_WAIT)
+    retry = None if too_long or not asked else (asked[0], int(asked[1]))
     outside, unlinked = _providers(bundle, component), winner.get("unlinked_changes") or []
     note = winner.get("change_note", "no change could be linked")
     names, impact = _below(bundle, component)
@@ -203,8 +213,9 @@ def _outside(winner, bundle, errors):
                     f"{component} again")
     else:
         kind = row["external_type"]
-        proposed = (f"unknown: the errors give no retry time; do not change {component} until someone has checked "
-                    f"{row['check']}")
+        why = (f"the retry time in the error is out of range, over {LONGEST_WAIT} seconds" if too_long else
+               "the errors give no retry time")
+        proposed = f"unknown: {why}; do not change {component} until someone has checked {row['check']}"
 
     failed = any(r["source"] == "runs" for r in said)
     steps = [(f"Read the failed run: `SELECT * FROM {RUNS} WHERE component = '{safe(component)}' AND status = "

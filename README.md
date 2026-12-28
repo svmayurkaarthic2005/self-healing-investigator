@@ -188,7 +188,7 @@ The full evidence, replay and gap rules are in [DESIGN.md](DESIGN.md).
 | Risk | What we do |
 |---|---|
 | Writing to the platform | No connector exists. Output goes to `out/` and `traces/` only |
-| Secrets and personal data | Masked by pattern when loaded. Sample rows show only numbers and dates; every text value is hidden |
+| Secrets and personal data | Masked by pattern when loaded. Sample rows hide all text, birth and identity columns, long numbers and old dates |
 | Instructions hidden in data | Data is never followed, and the model cannot change the decision |
 | Hostile text in the report | Every string is HTML-escaped; no scripts or external links |
 | Bundle SQL | One `SELECT` per query, in DuckDB with external access disabled |
@@ -290,7 +290,6 @@ How to read this honestly:
 - Past incidents are matched only on domain or exact symptom. No included incident has a `history.jsonl`.
 - The baseline gets every record, flagged ones too, and was not rerun after these changes.
 - Masking works by pattern. It covers common ways of writing a secret, not every possible one.
-- A real failure can be reported as a false alarm when earlier runs on the same day had the same wrong value.
 - A reverted change is confirmed when the alerted number is back in range. The rest of the output is not checked.
 - Replay assumes each upstream job writes one table. A job with several output tables gets the same query result in
   each, which usually makes the baseline fail and the replay be rejected.

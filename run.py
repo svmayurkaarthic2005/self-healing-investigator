@@ -276,7 +276,7 @@ def main():
         page = Path(target).with_suffix(".html")
         page.write_text(report.render(package, json.loads(path.read_bytes())), encoding="utf-8", newline="\n")
         if word == "investigate":
-            print(f"next: {report.again_command(package)}")
+            print("next:", report.again_command(package), sep="\n")
         return
     if not args.incident:
         p.error("give an incident folder, or --decide")

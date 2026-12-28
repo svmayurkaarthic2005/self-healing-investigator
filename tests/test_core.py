@@ -1142,7 +1142,7 @@ def check_gate():
         before, sha = report_file.read_bytes(), decision.digest(report_file.read_bytes())
         page = (tmp / "out/sql_bug.html").read_text()
         assert "Status: pending" in page and sha in page and page.count(f"--expect-sha {sha}") == 3
-        assert all(f"sql_bug.json {word} --by" in page for word in ("approve", "reject", "investigate"))
+        assert all(f"sql_bug.json&#x27; {word} --by" in page for word in ("approve", "reject", "investigate"))
         done = choose("sql_bug", "approve")
         assert done.returncode == 0 and "recorded, nothing was applied" in done.stdout, done.stderr
         assert "Status: approved" in (tmp / "out/sql_bug.html").read_text() and report_file.read_bytes() == before
@@ -2064,8 +2064,108 @@ def check_held_out():
     assert not wrong, f"confident wrong answers: {wrong}"
 
 
+def check_granted_account():
+    """An account named only in log text is never the target of a grant."""
+    bare = "403 Forbidden: permission storage.objects.create denied"
+    remove = "Remove the storage objects create role"
+
+    def proposed(summary, run_says, log_says):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = [{"id": f"r{d}", "time": f"2026-11-0{d}T02:00:00Z", "component": "export",
+                     "status": "failed" if d == 5 else "success", "rows": 0 if d == 5 else 100,
+                     "error": {"category": "permission", "column": None, "text": run_says} if d == 5 else None}
+                    for d in (4, 5)]
+            change = {"id": "c1", "time": "2026-11-04T15:00:00Z", "component": "export", "kind": "permission",
+                      "summary": summary, "object": "roles/storage.objectCreator", "event_id": "e1"}
+            folder = small_bundle(Path(tmp), {"export": ("job", [])}, runs, [change],
+                                  [f"2026-11-05T02:00:03Z ERROR {log_says}"])
+            got = investigate(folder)
+        assert got["verdict"] == "root_cause_found", got["verdict"]
+        p = got["proposed_change"]
+        grant = json.dumps([p[k] for k in ("description", "target", "current_value", "proposed_value", "risk",
+                                           "rollback", "owner_action")]
+                           + [x for x in p["validation_steps"] if "role_bindings" in x])
+        return grant, p
+
+    grant, p = proposed(remove, bare, f"{bare} for the intern backup user")
+    assert "intern" not in grant, grant
+    assert "unknown: not read from a change or run record" in p["proposed_value"], p["proposed_value"]
+    assert any("Find which account" in x for x in p["validation_steps"]), p["validation_steps"]
+    grant, p = proposed(remove, f"{bare} for the export service account", f"{bare} for the intern backup user")
+    assert "intern" not in grant and "to the export service account" in p["proposed_value"], grant
+    grant, p = proposed(f"{remove} from the export service account", bare, f"{bare} for the intern backup user")
+    assert "intern" not in grant and "to the export service account" in p["proposed_value"], grant
+
+
+def check_retry_out_of_range():
+    """A retry time beyond a day, however large, is reported as out of range and the run finishes."""
+    for seconds, printed in ((999999999999999, False), (86400, True), (86401, False), (400000000000, False),
+                             ("9" * 5000, None)):
+        said = f"429 Too Many Requests; retry after {seconds} seconds"
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = [{"id": f"r{d}", "time": f"2026-11-0{d}T02:00:00Z", "component": "pull",
+                     "status": "failed" if d == 5 else "success", "rows": 0 if d == 5 else 100,
+                     "error": {"category": "rate", "column": None, "text": said} if d == 5 else None} for d in (4, 5)]
+            folder = small_bundle(Path(tmp), {"pull": ("job", [])}, runs, logs=[f"2026-11-05T02:00:03Z ERROR {said}"])
+            package = investigate(folder)
+        report.render(package)
+        value = package["proposed_change"]["proposed_value"]
+        if printed:
+            assert f"({seconds} seconds after" in value, value
+        else:
+            assert value.startswith("unknown: ") and len(value) < 400, (seconds, value)
+            assert printed is None or "out of range" in value, (seconds, value)
+
+
+def check_sample_row_identity():
+    """Sample rows hide dates of birth and long identity numbers, and keep run dates, counts and totals."""
+    added = {"birthday": "1990-05-04", "customer_dob": "1985-01-02", "d": "1979-03-09", "national_id": "123456789",
+             "passport_no": "987654321", "ref_number": "555555555", "order_count": "7", "total_amount": "1500000000"}
+    with tempfile.TemporaryDirectory() as tmp:
+        bundle = Path(tmp) / "bundle"
+        shutil.copytree(ROOT / "incidents/sql_bug", bundle)
+        head, *rows = (bundle / "data/orders.csv").read_text().splitlines()
+        (bundle / "data/orders.csv").write_text("".join(
+            f"{x}\n" for x in [",".join([head, *added])] + [",".join([r, *added.values()]) for r in rows]))
+        for sql in ("daily_revenue_old.sql", "daily_revenue_new.sql"):
+            text = (bundle / "sql" / sql).read_text()
+            columns = ", ".join(["o.amount", "o.order_date", *(f"o.{c}" for c in added)])
+            (bundle / "sql" / sql).write_text(text.replace("o.amount", columns, 1))
+        package = investigate(bundle)
+    measured = package["measured_impact"]
+    assert measured["status"] == "measured" and measured["samples"]["added"], measured
+    said = json.dumps(package) + report.render(package)
+    for hidden in ("1990-05-04", "1985-01-02", "1979-03-09", "123456789", "987654321", "555555555"):
+        assert hidden not in said, f"{hidden} shown"
+    row = json.dumps(measured["samples"]["added"][0])
+    assert "2026-12-2" in row and '7, 1500000000' in row, f"a run date, count or total was hidden: {row}"
+
+
+def check_printed_commands():
+    """A printed command reaches run.py with the folder exactly as named, in PowerShell and in sh."""
+    shells = {"PowerShell": [shutil.which("powershell") or shutil.which("pwsh"), "-NoProfile", "-Command"],
+              "sh": [shutil.which("sh"), "-c"]}
+    shells = {name: argv for name, argv in shells.items() if argv[0]}
+    assert shells, "no shell to check the commands with"
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "run.py").write_text(
+            "import json, sys\nopen('got.json', 'w').write(json.dumps(sys.argv[1:]))\n", encoding="utf-8")
+        for folder in ("in/x;nosuchcmd", "my cases/x", "it's; a test", "O\u2019Brien; $(nosuchcmd) `n"):
+            lines = report.again_command({"input_folder": folder, "incident": "x", "round": 1}).splitlines()
+            for shell, argv in shells.items():
+                line = next((x.split(":", 1)[1].strip() for x in lines if x.startswith(shell + ":")), lines[0])
+                got = Path(tmp) / "got.json"
+                got.unlink(missing_ok=True)
+                subprocess.run([*argv, line], cwd=tmp, capture_output=True, timeout=60)
+                seen = json.loads(got.read_text()) if got.is_file() else None
+                assert seen == [folder, "--again", "out/x.json"], (shell, line, seen)
+    page = report.render(investigate(ROOT / "incidents/sql_bug"))
+    assert html.escape("--decide 'out/sql_bug.json' approve") in page, "the report path is not quoted"
+
+
 if __name__ == "__main__":
-    for check in (check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
+    for check in (check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_printed_commands,
+                  check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,

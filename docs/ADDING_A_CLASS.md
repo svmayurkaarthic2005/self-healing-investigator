@@ -10,6 +10,7 @@ Edit [agent/playbooks.json](../agent/playbooks.json). No Python change is needed
 | `standalone` | true or false | true: matching errors can be a cause with no change record |
 | `pattern` | text | a Python regular expression, matched ignoring case against ERROR/WARN lines and failed runs |
 | `limit` | text, optional | a regular expression for words that name the limit these errors report, such as `memory\|disk`. A config change beside them that names one keeps an errors-only answer `insufficient` |
+| `change_kind` | text, optional | the kind of change behind these errors, such as `permission`. One just before them keeps an errors-only answer `insufficient`, however it is worded |
 | `check` | text, optional | what to look at when these errors have no change behind them |
 | `external_type` | text, optional | `wait` or `escalate` for the proposal; `escalate` if left out, and `wait` whenever the error gives a retry time |
 

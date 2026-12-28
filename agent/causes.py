@@ -25,8 +25,9 @@ def load_playbooks(path):
                     raise ValueError(f"entry {number}: missing key {key!r}")
                 if not isinstance(row[key], kind):
                     raise ValueError(f"entry {number}: {key!r} must be {kind.__name__}")
-            if not isinstance(row.get("limit", ""), str):
-                raise ValueError(f"entry {number}: 'limit' must be str")
+            for key in ("limit", "change_kind"):
+                if not isinstance(row.get(key, ""), str):
+                    raise ValueError(f"entry {number}: '{key}' must be str")
             try:
                 re.compile(row["pattern"])
                 re.compile(row.get("limit", ""))
@@ -41,9 +42,9 @@ def load_playbooks(path):
 # One row per failure class, first match wins. standalone rows can make a candidate with no change record;
 # anything unmatched is "generic". To add a class see docs/ADDING_A_CLASS.md.
 PLAYBOOKS = load_playbooks(Path(__file__).with_name("playbooks.json"))
-# class -> words that name the limit its errors report; load_playbooks has already checked the file
-LIMITS = {row["class"]: row["limit"] for row in json.loads(Path(__file__).with_name("playbooks.json").read_text(encoding="utf-8"))
-          if row.get("limit")}
+_ROWS = json.loads(Path(__file__).with_name("playbooks.json").read_text(encoding="utf-8"))  # already checked above
+LIMITS = {row["class"]: row["limit"] for row in _ROWS if row.get("limit")}  # class -> words naming its limit
+KINDS = {row["class"]: row["change_kind"] for row in _ROWS if row.get("change_kind")}  # class -> kind of change behind it
 # Text that reads as an instruction to the investigator. A pattern list: reworded attacks pass.
 SUSPICIOUS = (
     ("ignore_previous", r"ignore (all |the |any )?(previous|prior)"),
@@ -302,11 +303,14 @@ def candidates(bundle, records):
         beside = [c["id"] for c in bundle["changes"] if name in LIMITS and c["id"] in unlinked
                   and c["kind"] in ("config", "infra") and names_limit(c, LIMITS[name])
                   and before_first_failure(bundle, c)]
+        # nor is a permission change before an access error cleared because the two share no word
+        same_kind = [c["id"] for c in bundle["changes"] if c["id"] in unlinked and c["kind"] == KINDS.get(name)
+                     and before_first_failure(bundle, c)]
         found.append({"id": f"{name}:{component}", "type": "playbook", "change_id": None, "component": component,
                       "failure_class": name, "description": f"{name} errors; {note}", "change_note": note,
                       "unlinked_changes": unlinked, "evidence": ids, "diff": None,
                       "flags": {"error_names_object": False, "beside_one_word": component in one_word_on,
-                                "beside_limit": sorted(beside),
+                                "beside_limit": sorted(beside), "beside_kind": sorted(same_kind),
                                 "direct_error": {"runs", "logs"} <= {r["source"] for r in errors if r["id"] in ids}}})
 
     return found, ruled_out
@@ -321,7 +325,8 @@ def rank(found, coverage, end, replays):
             seen["agreement"] = "missing"
         c["confidence"] = confidence(c["flags"], seen, c["replay"])
         if c["type"] == "playbook":
-            if seen["changes"] == "missing" or c["flags"].get("beside_one_word") or c["flags"].get("beside_limit"):
+            if seen["changes"] == "missing" or any(c["flags"].get(k) for k in ("beside_one_word", "beside_limit",
+                                                                               "beside_kind")):
                 c["confidence"] = "insufficient"  # an outside cause cannot be assumed
             if seen["changes"] != "complete" and "change_note" in c:
                 c["change_note"] = f"the change history is {seen['changes']}, so a change cannot be ruled out"

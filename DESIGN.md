@@ -57,7 +57,7 @@ optional React page, served on `127.0.0.1` by `web.py`, only runs the `run.py` c
 - A tie at the top, or a best candidate at insufficient, gives `insufficient_evidence` with what is missing.
 - A change sharing exactly one word with the error is not blamed, and the report never says there is no change record.
 - An errors-only cause stays insufficient when the change history is missing, or when a configuration change just
-  before the failures names the limit the error reports (timeout or resource errors).
+  before the failures names the limit (timeout, resource errors), or a `permission` change precedes an access error.
 - A false alarm is reported as medium. Severity and failure domain are also rules: see [SPEC.md](SPEC.md) section 16.
 
 **Replay** loads the CSVs into an in-memory DuckDB, then turns external access off and locks it. Old SQL must
@@ -127,9 +127,8 @@ fully right, against 2 for the model alone. No person outside the team has writt
 **Linking a change to an error is word matching.**
 - The direction of a change is not read. Raising a memory limit that is then exceeded is blamed on the raise, at
   medium confidence.
-- A change described in other words than the error is missed. A removed storage role beside "403 Forbidden: access
-  denied" is reported as a permission fault with no change, at medium: confidently wrong. Only timeout and resource
-  errors are held back, and only when the change names the limit.
+- A change worded differently from its error is missed. Only permission and named-limit changes are held back, so a
+  role removed by a `config` change can still read as a fault with no change, at medium: confidently wrong.
 - A commit summary saying "comment" or "reorder" rules out a change when the bundle has no old and new files.
 - Two unrelated errors of the same class on one component can reach medium.
 

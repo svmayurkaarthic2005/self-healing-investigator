@@ -130,6 +130,9 @@ own error shares a word with the change's object or summary. Two or more shared 
 leaves it `insufficient`, as does the errors-only candidate beside it, and no report then says there is no change
 record. Common words and the component's own name do not count.
 
+A class may name a `change_kind`. A change of that kind just before the failures keeps the errors-only candidate
+`insufficient` even when the two share no word, and the change is listed in `missing_evidence`.
+
 Rules in order: refuted gives insufficient; a failed run's error that names the object or shares two words, plus a
 confirmed replay, gives high; any one of those three gives medium; an errors-only candidate whose class shows in both
 a failed run and a log gives medium; otherwise insufficient. `missing` coverage on a needed source, or a conflict in

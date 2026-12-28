@@ -1070,14 +1070,14 @@ def check_upstream_data():
     assert any("no date column" in m for m in got["missing_evidence"]), got["missing_evidence"]
 
 
-def upload_failure(changes, history="complete", hidden=None):
+def upload_failure(changes, history="complete", hidden=None, kind="config"):
     """A made-up job that succeeds, gets `changes` ({id: summary}), then is refused by the service it calls."""
     error = "upload denied: bucket is in another region"
     parts = {"carrier_api": ("api", []), "packer": ("job", ["carrier_api"])}
     runs = [{"id": f"run-{d}", "time": f"2026-11-{d}T02:00:00Z", "component": "packer",
              "status": "failed" if d == "05" else "success", "rows": 0 if d == "05" else 100,
              "error": {"category": "x", "column": None, "text": error} if d == "05" else None} for d in ("04", "05")]
-    changed = [{"id": cid, "time": "2026-11-04T09:00:00Z", "component": "packer", "kind": "config",
+    changed = [{"id": cid, "time": "2026-11-04T09:00:00Z", "component": "packer", "kind": kind,
                 "summary": summary, "object": None} for cid, summary in changes.items()]
     with tempfile.TemporaryDirectory() as tmp:
         folder = small_bundle(Path(tmp), parts, runs, changed, [f"2026-11-05T02:00:01Z ERROR {error}"])
@@ -1101,6 +1101,17 @@ def check_two_shared_words():
     got, by_id, _ = upload_failure({"c-1": ONE_WORD, "c-2": TWO_WORDS})  # the weaker link does not veto
     assert got["candidates"][0]["change_id"] == "c-2" and got["verdict"] == "root_cause_found"
     assert by_id["c-1"]["confidence"] == "insufficient"
+
+
+def check_permission_change_is_not_cleared_by_wording():
+    """A permission change just before an access error must not be reported as "no change did this"."""
+    reworded = "Tidy the uploader binding"
+    got, by_id, _ = upload_failure({"c-4": reworded}, kind="permission")
+    assert got["verdict"] == "insufficient_evidence", ("an access change was passed over", got["candidates"])
+    assert by_id["connectivity_permission"]["confidence"] == "insufficient"
+    assert any("c-4" in m and "permission" in m for m in got["missing_evidence"]), got["missing_evidence"]
+    got = upload_failure({"c-4": reworded})[0]  # the same words on an ordinary config change: still an outside cause
+    assert got["verdict"] == "root_cause_found", got["candidates"]
 
 
 def check_one_shared_word():
@@ -2357,7 +2368,7 @@ def check_groq():
 if __name__ == "__main__":
     for check in (check_groq, check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
-                  check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
+                  check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_permission_change_is_not_cleared_by_wording, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_zoned_times, check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,
                   check_triage, check_baseline_and_score, check_held_out):

@@ -138,6 +138,7 @@
         "error_names_object": false,
         "beside_one_word": false,
         "beside_limit": [],
+        "beside_kind": [],
         "direct_error": true
       },
       "conflicted": false,

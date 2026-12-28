@@ -51,7 +51,7 @@
                           "live": "SELECT member, role FROM role_bindings WHERE role = '{object_q}';",
                           "live_expect": "the bindings match what they were before {change_id}"}
    }},
-  {"class": "connectivity_permission", "standalone": true, "pattern": "permission|denied|unauthori[sz]ed|forbidden|\\b40[13]\\b|connection (refused|reset)",
+  {"class": "connectivity_permission", "standalone": true, "change_kind": "permission", "pattern": "permission|denied|unauthori[sz]ed|forbidden|\\b40[13]\\b|connection (refused|reset)",
    "check": "the credentials, role grants and network path it uses"},
   {"class": "api_rate_limit", "standalone": true, "pattern": "rate.?limit|too many requests|\\b429\\b",
    "check": "its request rate against the provider's quota", "external_type": "wait"},

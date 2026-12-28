@@ -11,6 +11,10 @@
 | Python | 3.11.0 |
 | duckdb | 2.0.1 |
 
+**Prompts.** `prompt()` in [agent/model.py](agent/model.py) builds the investigation prompt and `baseline_prompt()`
+the baseline one. [examples/model-traces/](examples/model-traces/) records each investigation prompt as sent, with the
+reply.
+
 **Machine:** AMD Ryzen 7 7445HS with Radeon 740M graphics, 15.3 GB RAM, Windows 11 Home (10.0.26300). `ollama ps`
 reported the model as 100% on the GPU.
 

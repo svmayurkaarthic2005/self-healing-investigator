@@ -149,6 +149,9 @@ first is masked and the second is ignored.
 `run_all --no-model --copy-to examples`; open [examples/index.html](examples/index.html) after cloning. A new run
 matches them except for the timings in the traces.
 
+[examples/model-traces/](examples/model-traces/) holds the traces of a run with the model, on commit `63e883b`. Each
+`model` step records the exact prompt sent and the reply.
+
 | Field | Meaning |
 |---|---|
 | `verdict` | `root_cause_found`, `insufficient_evidence` or `false_alarm` |

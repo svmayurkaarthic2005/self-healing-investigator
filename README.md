@@ -309,8 +309,11 @@ With nothing hidden the agent got 1 of the 4 fully right and the model-only base
 The agent's one confidently wrong run had lineage hidden: it blamed the job's own connection errors instead of the
 change upstream of it.
 
-On 2026-12-29 we added a rule because of that run: with lineage missing and another component changed, errors alone
-are `insufficient`. So that run is no longer unseen. The tables above are as scored at `5d1682e`.
+On 2026-12-29 we added a rule because of that run: with lineage missing and another component changed since the last
+good run, errors alone are `insufficient`. So that run is no longer unseen. The tables above are as scored at
+`5d1682e`. Scored again with the rule, the agent has 2 correct, 15 correct_abstain, 3 unexplained_abstain and 0
+confident_wrong: only that one run changed, and with nothing hidden it is still 1 of 4. This shows that the rule fixes
+the failure it was written for, not that it helps on other incidents.
 
 How to read this honestly:
 

@@ -127,15 +127,33 @@ def names_limit(change, words_for):
     return re.search(rf"\b(?:{words_for})", text, re.I) is not None
 
 
-def before_first_failure(bundle, change):
-    """The change sits between its component's last successful run and the first failure after it."""
+def failure_window(bundle, component):
+    """(time of the last successful run, time of the first failure after it); None where there is no such run."""
     good = first = None
-    for run in runs_of(bundle, change["component"]):
+    for run in runs_of(bundle, component):
         if run["status"] == "success":
             good, first = run, None
         elif first is None:
             first = run
-    return bool(good and first) and ts(good["time"]) < ts(change["time"]) <= ts(first["time"])
+    return good and ts(good["time"]), first and ts(first["time"])
+
+
+def before_first_failure(bundle, change):
+    """The change sits between its component's last successful run and the first failure after it."""
+    good, first = failure_window(bundle, change["component"])
+    return bool(good and first) and good < ts(change["time"]) <= first
+
+
+def may_be_upstream(bundle, component):
+    """Did something elsewhere change that could be the cause here, if missing lineage hid that it is upstream?"""
+    if not any(c.get("lineage") == "missing" for c in bundle.get("coverage", {}).values()):
+        return False  # nothing is hidden
+    good, first = failure_window(bundle, component)
+    since = good if first else None  # with no failed run there is no window to call a change stale by
+    until = first or ts(bundle["alert"]["time"])
+    return any(x["component"] != component and not depends(bundle, x["component"], component)  # known downstream
+               and not harmless_reason(x) and (not since or since < ts(x["time"])) and ts(x["time"]) <= until
+               for x in bundle["changes"])
 
 
 def classify(text):
@@ -311,7 +329,7 @@ def candidates(bundle, records):
                       "unlinked_changes": unlinked, "evidence": ids, "diff": None,
                       "flags": {"error_names_object": False, "beside_one_word": component in one_word_on,
                                 "beside_limit": sorted(beside), "beside_kind": sorted(same_kind),
-                                "changed_elsewhere": any(x["component"] != component for x in bundle["changes"]),
+                                "maybe_upstream": may_be_upstream(bundle, component),
                                 "direct_error": {"runs", "logs"} <= {r["source"] for r in errors if r["id"] in ids}}})
 
     return found, ruled_out
@@ -327,7 +345,7 @@ def rank(found, coverage, end, replays):
         c["confidence"] = confidence(c["flags"], seen, c["replay"])
         if c["type"] == "playbook":
             # with lineage missing, a change on another component may sit upstream, where nothing can link it
-            unseen = seen["lineage"] == "missing" and c["flags"].get("changed_elsewhere")
+            unseen = seen["lineage"] == "missing" and c["flags"].get("maybe_upstream")
             if seen["changes"] == "missing" or unseen or any(c["flags"].get(k) for k in ("beside_one_word", "beside_limit",
                                                                                "beside_kind")):
                 c["confidence"] = "insufficient"  # an outside cause cannot be assumed

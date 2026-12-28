@@ -133,8 +133,9 @@ record. Common words and the component's own name do not count.
 A class may name a `change_kind`. A change of that kind just before the failures keeps the errors-only candidate
 `insufficient` even when the two share no word, and the change is listed in `missing_evidence`.
 
-With lineage missing, an errors-only candidate stays `insufficient` when any other component has a change record:
-that component may be upstream.
+With lineage missing, an errors-only candidate stays `insufficient` when another component, not known to be
+downstream, has a change that is not cosmetic, after the failing component's last good run and no later than its first
+failure (or the alert, when no run failed): that component may be upstream.
 
 Rules in order: refuted gives insufficient; a failed run's error that names the object or shares two words, plus a
 confirmed replay, gives high; any one of those three gives medium; an errors-only candidate whose class shows in both

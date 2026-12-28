@@ -1135,6 +1135,21 @@ def check_hidden_lineage_does_not_clear_a_change_elsewhere():
         folder = small_bundle(Path(tmp), parts, runs, [], log)
         assert investigate(folder, "lineage")["verdict"] == "root_cause_found"
 
+    # a change that could not have caused this is no reason to abstain
+    for why, edit in (("made before the last good run", {"time": "2026-11-03T09:00:00Z"}),
+                      ("made after the first failure", {"time": "2026-11-05T02:05:00Z"}),
+                      ("only a comment", {"kind": "code", "summary": "Add a comment to the listener"})):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = small_bundle(Path(tmp), parts, runs, [{**upstream[0], **edit}], log)
+            assert investigate(folder, "lineage")["verdict"] == "root_cause_found", why
+    below = {**parts, "digest": ("report", ["packer"])}
+    with tempfile.TemporaryDirectory() as tmp:  # lineage partly known: the changed report is downstream
+        folder = small_bundle(Path(tmp), below, runs, [{**upstream[0], "component": "digest"}], log)
+        lineage = json.loads((folder / "lineage.json").read_text())
+        lineage["coverage"]["packer"]["lineage"] = "missing"
+        (folder / "lineage.json").write_text(json.dumps(lineage))
+        assert investigate(folder)["verdict"] == "root_cause_found", "a downstream change cannot be the cause"
+
 
 def check_one_shared_word():
     """One word is not enough to blame the change, nor to rule it out in favour of an outside cause."""

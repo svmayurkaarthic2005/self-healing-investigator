@@ -1,5 +1,6 @@
-"""Ollama orders equal candidates and words a summary; code keeps every decision."""
+"""A model orders equal candidates and words a summary; code keeps every decision."""
 import json
+import os
 import re
 import threading
 import urllib.request
@@ -12,6 +13,8 @@ from .report import DISAGREES
 
 URL = "http://localhost:11434/api/generate"
 MODEL = "llama3.1:8b"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"  # used only if INVESTIGATOR_MODEL=groq
+GROQ_MODEL = "openai/gpt-oss-20b"
 LINE_LIMIT, MAX_LINES, MAX_DIFF = 200, 10, 40
 BUDGET, MAX_REPLY = 90, 200  # seconds for both attempts together; reply tokens
 TIMINGS = ("load_duration", "prompt_eval_duration", "eval_duration")  # Ollama reports nanoseconds
@@ -56,8 +59,38 @@ def prompt(known, records, diff=None, cited=()):
             "<<<DATA\n" + "\n".join(lines) + "\nDATA>>>\n")
 
 
+def groq():
+    """True only if Groq was asked for by name; a key lying in the environment is not enough."""
+    return os.environ.get("INVESTIGATOR_MODEL") == "groq"
+
+
+def name():
+    return GROQ_MODEL if groq() else MODEL
+
+
+def call_groq(text, timeout, num_predict=800):
+    """The same request sent to Groq's servers: the masked records in the prompt leave this machine."""
+    key = os.environ.get("GROQ_API_KEY", "").strip()
+    # checked here because http.client quotes a bad header value, the key, in the error that reaches the trace
+    if not re.fullmatch(r"[\w-]+", key):
+        raise OSError("GROQ_API_KEY is not set, or holds characters a key does not have")
+    body = json.dumps({"model": GROQ_MODEL, "messages": [{"role": "user", "content": text}], "temperature": 0,
+                       "seed": 42, "response_format": {"type": "json_object"}, "reasoning_effort": "low",
+                       "max_completion_tokens": num_predict + 1024}).encode()  # reasoning tokens count too
+    request = urllib.request.Request(GROQ_URL, body, {"Content-Type": "application/json",
+                                                      "Authorization": f"Bearer {key}",
+                                                      "User-Agent": "incident-investigator"})
+    with urllib.request.build_opener().open(request, timeout=timeout) as response:
+        reply = json.loads(response.read())
+    used = reply.get("usage") or {}
+    return {"response": reply["choices"][0]["message"]["content"],
+            "prompt_eval_count": used.get("prompt_tokens"), "eval_count": used.get("completion_tokens")}
+
+
 def call(text, timeout=120, **options):
-    """One request to the local model. No proxy, so the prompt cannot leave this machine."""
+    """One request to the model. Local by default, with no proxy, so the prompt cannot leave this machine."""
+    if groq():
+        return call_groq(text, timeout, options.get("num_predict", 800))
     body = json.dumps({"model": MODEL, "prompt": text, "stream": False, "format": "json", "keep_alive": "30m",
                        "options": {"temperature": 0, "seed": 42, **options}}).encode()
     request = urllib.request.Request(URL, body, {"Content-Type": "application/json"})
@@ -148,7 +181,7 @@ def apply(package, all_components):
     if diff and suspicious([{"id": "diff", "text": re.sub(r"(?m)^[+ -]|--|/\*|\*/", " ", diff)}]):
         diff = None
     if suspicious([{"id": "facts", "text": re.sub(r"\\[nrt]", " ", json.dumps(known))}]):
-        return [{"model": MODEL, "prompt": None, "response": None, "prompt_eval_count": None, "eval_count": None,
+        return [{"model": name(), "prompt": None, "response": None, "prompt_eval_count": None, "eval_count": None,
                  "fallback": "not sent: a name in the facts reads as an instruction"}]
     cited = {i for c in package["candidates"] for i in c["evidence"]}
     text = prompt(known, [r for r in package["evidence_records"] if r["id"] not in flagged], diff, cited)
@@ -161,7 +194,7 @@ def apply(package, all_components):
             break
         if entries:  # temperature 0: the same prompt would give the same bad reply
             text += f"Your last reply was rejected ({entries[-1]['fallback']}). Follow the rules above.\n"
-        entry = {"model": MODEL, "prompt": text, "response": None, "prompt_eval_count": None, "eval_count": None}
+        entry = {"model": name(), "prompt": text, "response": None, "prompt_eval_count": None, "eval_count": None}
         entries.append(entry)
         start = perf_counter()
         try:
@@ -174,7 +207,7 @@ def apply(package, all_components):
         except OSError as e:  # not reachable or out of time: do not retry
             entry["seconds"] = round(perf_counter() - start, 4)
             late = isinstance(getattr(e, "reason", e), TimeoutError) or perf_counter() >= deadline
-            entry["fallback"] = spent if late else f"Ollama not reachable: {e}"
+            entry["fallback"] = spent if late else f"{'Groq' if groq() else 'Ollama'} not reachable: {e}"
             return entries
         except (ValueError, TypeError, AttributeError) as e:
             entry["fallback"] = f"bad reply: {e}"
@@ -234,7 +267,7 @@ def baseline(bundle):
         start = perf_counter()
         # a wider window so evidence is not silently cut; num_predict stops a reply that never ends
         raw = call(text, timeout=600, num_ctx=8192, num_predict=800)
-        entry = {"step": "model", "seconds": round(perf_counter() - start, 4), "model": MODEL, "prompt": text, "response": raw.get("response"),
+        entry = {"step": "model", "seconds": round(perf_counter() - start, 4), "model": name(), "prompt": text, "response": raw.get("response"),
                  "prompt_eval_count": raw.get("prompt_eval_count"), "eval_count": raw.get("eval_count"),
                  **{k: raw.get(k) for k in TIMINGS}}
         entries.append(entry)

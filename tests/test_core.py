@@ -2199,6 +2199,7 @@ def check_printed_commands():
 
 def check_web():
     """The web page runs and decides only through run.py, and refuses anyone but its own page."""
+    import os
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         for part in ("agent", "incidents/sql_bug", "incidents/unknown"):
@@ -2225,6 +2226,7 @@ def check_web():
             state = json.loads(call("/api/state")[1])
             token = state["token"]
             assert state["incidents"] == ["sql_bug", "unknown"] and state["reports"] == []
+            assert state["groq"] is (os.environ.get("INVESTIGATOR_MODEL") == "groq"), "the page would misname the model"
             run = {"incident": "sql_bug", "model": False, "hide": ""}
             assert call("/api/run", run)[0] == 403, "a run without the token was accepted"
             assert call("/api/state", host="evil.example")[0] == 403, "another host name was accepted"
@@ -2240,7 +2242,15 @@ def check_web():
             assert report["what_broke"]["evidence"] and report["why"]["claim"] and report["change"]
             cited = {*report["what_broke"]["evidence"], *report["why"]["evidence"]}
             assert cited <= set(report["anchors"]), "an evidence id on the page has no record in the report"
-            choice = {"report": "sql_bug", "word": "approve", "by": "-A. Engineer", "reason": "checked",
+            assert report["graph"] == [
+                {"name": "daily_revenue", "parent": None, "depth": 0, "state": "origin"},
+                {"name": "revenue_report", "parent": "daily_revenue", "depth": 1, "state": "observed"}]
+            import web
+            quiet = {"verdict": "false_alarm", "first_component": None, "downstream_impact": []}
+            assert web.graph(quiet, "a") == [], "a false alarm has no fault to draw"
+            alone = {**quiet, "verdict": "insufficient_evidence"}
+            assert web.graph(alone, "a") == [{"name": "a", "parent": None, "depth": 0, "state": "origin"}]
+            choice ={"report": "sql_bug", "word": "approve", "by": "-A. Engineer", "reason": "checked",
                       "question": "", "sha": report["sha"]}
             assert call("/api/decide", {**choice, "sha": "0" * 64}, token)[0] == 409, "a stale report was approved"
             assert not (tmp / "out/sql_bug.decision.json").exists()
@@ -2262,8 +2272,57 @@ def check_web():
             server.stdout.close()
 
 
+def check_groq():
+    """Groq is used only when asked for by name, and the key never gets into an error."""
+    import io
+    import os
+    from agent import model
+    sent = []
+
+    class Opener:
+        def open(self, request, timeout):
+            sent.append(request)
+            if "groq" in request.full_url:
+                reply = {"choices": [{"message": {"content": "{}"}}],
+                         "usage": {"prompt_tokens": 7, "completion_tokens": 2}}
+            else:
+                reply = {"response": "local"}
+            return io.BytesIO(json.dumps(reply).encode())
+
+    real, saved = urllib.request.build_opener, dict(os.environ)
+    urllib.request.build_opener = lambda *handlers: Opener()
+    try:
+        os.environ.pop("INVESTIGATOR_MODEL", None)
+        os.environ["GROQ_API_KEY"] = "test-key-not-real"
+        assert model.call("hello")["response"] == "local" and model.name() == model.MODEL
+        assert sent[-1].full_url.startswith("http://localhost:"), "a key alone sent the prompt out"
+
+        os.environ["INVESTIGATOR_MODEL"] = "groq"
+        answer = model.call("hello", timeout=5, num_predict=200)
+        assert answer == {"response": "{}", "prompt_eval_count": 7, "eval_count": 2}
+        body = json.loads(sent[-1].data)
+        assert sent[-1].full_url.startswith("https://api.groq.com/") and model.name() == model.GROQ_MODEL
+        assert sent[-1].get_header("Authorization") == "Bearer test-key-not-real"
+        assert body["model"] == model.GROQ_MODEL and body["messages"] == [{"role": "user", "content": "hello"}]
+        assert body["temperature"] == 0 and body["response_format"] == {"type": "json_object"}
+
+        for key in ("", "test-key\nnot-real", "test key not-real"):
+            os.environ["GROQ_API_KEY"] = key
+            before = len(sent)
+            try:
+                model.call("hello")
+                raise AssertionError(f"a bad key was sent: {key!r}")
+            except OSError as e:
+                assert "GROQ_API_KEY" in str(e) and "not-real" not in str(e), str(e)
+            assert len(sent) == before
+    finally:
+        urllib.request.build_opener = real
+        os.environ.clear()
+        os.environ.update(saved)
+
+
 if __name__ == "__main__":
-    for check in (check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
+    for check in (check_groq, check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,

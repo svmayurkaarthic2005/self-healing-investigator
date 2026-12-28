@@ -108,3 +108,15 @@ iframe { width: 100%; height: 75vh; border: 1px solid var(--line); border-radius
   nav h2 { display: none; }
   nav .item { width: auto; white-space: nowrap; margin: 0; }
 }
+
+.graph { margin-bottom: 0.75rem; }
+.graph div { overflow-x: auto; }
+.graph svg { display: block; }
+.graph path { stroke: var(--muted); stroke-width: 1.5; }
+.graph marker path { fill: var(--muted); stroke: none; }
+.graph rect { fill: #fff; stroke: var(--line); stroke-width: 1.5; }
+.graph .origin rect { fill: #fdecea; stroke: var(--bad); stroke-width: 2.5; }
+.graph .observed rect { fill: #fdf3e4; stroke: var(--warn); }
+.graph .possible rect { stroke-dasharray: 5 4; }
+.graph text { fill: var(--ink); font: 600 13px ui-monospace, Consolas, monospace; }
+.graph text.state { fill: var(--muted); font: 12px system-ui, sans-serif; }

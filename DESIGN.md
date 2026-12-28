@@ -25,7 +25,7 @@ incident folder -> load + mask -> group alerts -> triage (false alarm?)
               out/<incident>.json and .html, traces/<incident>.jsonl -> human gate: approve, reject, investigate
 ```
 
-Python 3.11, its standard library and DuckDB. The model is `llama3.1:8b` on the local Ollama, and is optional. An
+Python 3.11, its standard library and DuckDB. The model is `llama3.1:8b` on the local Ollama (Groq only if asked for), and is optional. An
 optional React page, served on `127.0.0.1` by `web.py`, only runs the `run.py` commands.
 
 ## 3. Investigation steps

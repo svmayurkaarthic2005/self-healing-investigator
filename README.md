@@ -26,6 +26,18 @@ words the summaries; otherwise a template does. The run says which. Verdicts and
 On our machine the ten original incidents took about 6 minutes with the model and under 10 seconds without it, plus the
 install on the first run.
 
+**Groq instead of Ollama (optional).** This sends the incident's masked records from your machine to Groq. Set both
+variables in your terminal, then run as usual; never put the key in a file here. A key alone sends nothing.
+
+```
+$env:INVESTIGATOR_MODEL = "groq"                              PowerShell; export NAME=value on Linux and macOS
+$env:GROQ_API_KEY = "<your key>"
+.venv\Scripts\python run.py incidents/sql_bug
+```
+
+It uses `openai/gpt-oss-20b`. The model still only words the summary and orders equal candidates. We have checked the
+request with a stand-in, not against Groq itself, and the model scores above are from the local model.
+
 ## Approve, reject or investigate
 
 Each report ends with its SHA-256 and the commands to copy. Run them from the cloned folder with the Python that
@@ -58,7 +70,7 @@ Each decision is saved once, next to its report. Approve works only for `root_ca
 .venv/bin/python web.py              Linux and macOS, after run_all.sh
 ```
 
-Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/`, investigates one, links each cited record into
+Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/`, investigates one, draws what sits downstream of the fault, links each cited record into
 the report, and records approve, reject, investigate and further rounds. Every action is a `run.py` command, so the
 rules and the approval gate are the same as in the terminal. It listens on this machine only, and refuses requests
 that do not come from its own page. It does not check who you are.

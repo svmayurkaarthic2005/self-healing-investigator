@@ -16,6 +16,7 @@ from pathlib import Path
 
 from agent.decision import WORDS, digest
 from agent.mask import mask
+from agent.model import groq
 from agent.report import OUT, STATUS, explain
 
 ROOT = Path(__file__).resolve().parent
@@ -56,6 +57,17 @@ def first_screen(package):
     }
 
 
+def graph(package, alert):
+    """The boxes of the page's picture, taken from the report's own list of what sits downstream."""
+    if package["verdict"] == "false_alarm":
+        return []
+    below = sorted(package["downstream_impact"], key=lambda e: e["path"])  # keeps a parent's children together
+    start = below[0]["path"][0] if below else package["first_component"] or alert
+    return [{"name": start, "parent": None, "depth": 0, "state": "origin"}] + [
+        {"name": e["component"], "parent": e["path"][-2], "depth": len(e["path"]) - 1, "state": e["status"]}
+        for e in below]
+
+
 def report(name):
     """What the page shows about out/<name>.json, or None. The file was masked when it was written."""
     try:
@@ -64,6 +76,7 @@ def report(name):
         shown = {k: package[k] for k in ("incident", "verdict", "confidence", "round", "escalation", "input_folder")}
         shown["severity"] = {k: package["severity"][k] for k in ("lowest", "highest")}
         shown.update(first_screen(package))
+        shown["graph"] = graph(package, shown["alert"]["component"])
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         return None
     try:
@@ -156,7 +169,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.check_host()
             if path == "/api/state":
-                return self.send(200, {"token": TOKEN, "incidents": list(incidents()), "reports": reports()})
+                return self.send(200, {"token": TOKEN, "incidents": list(incidents()),
+                                      "reports": reports(), "groq": groq()})
             if path.startswith("/api/report/"):
                 return self.send(200, known(path.removeprefix("/api/report/")))
             if path.startswith("/reports/") and path.endswith(".html"):

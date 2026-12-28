@@ -9,6 +9,45 @@ const folderOf = (report) => report.input_folder.split(/[\\/]/).pop()
 const severity = ({ lowest, highest }) =>
   lowest === highest ? lowest : lowest === 'unassessed' ? `unassessed, could be ${highest}` : `${lowest} to ${highest}`
 
+// one column per step downstream, with a line from each box to the one that feeds it
+function Graph({ nodes, found }) {
+  const word = { origin: found ? 'fault starts here' : 'start, cause not confirmed',
+                 observed: 'failure seen', possible: 'may be affected' }
+  const rows = {}
+  const at = {}
+  for (const n of nodes) {
+    rows[n.depth] = (rows[n.depth] ?? 0) + 1
+    at[n.name] = { x: 2 + (n.depth * 220), y: 2 + (rows[n.depth] - 1) * 62 }
+  }
+  const width = Object.keys(rows).length * 220 - 36
+  const height = Math.max(...Object.values(rows)) * 62 - 8
+  return (
+    <section className="card graph">
+      <h2>What it affects</h2>
+      <div>
+        {/* shrinks to fit, but only to three quarters; a longer chain scrolls so the names stay readable */}
+        <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', maxWidth: width, minWidth: width * 0.75 }}>
+          <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0L8 4L0 8z" />
+          </marker>
+          {nodes.slice(1).map((n) => (
+            <path key={n.name} markerEnd="url(#arrow)" d={`M ${at[n.parent].x + 180} ${at[n.parent].y + 25} L ${at[n.name].x} ${at[n.name].y + 25}`} />
+          ))}
+          {nodes.map((n) => (
+            <g key={n.name} className={n.state} transform={`translate(${at[n.name].x} ${at[n.name].y})`}>
+              <title>{n.name}: {word[n.state]}</title>
+              <rect width="180" height="50" rx="6" />
+              <text x="10" y="21">{n.name.length > 22 ? `${n.name.slice(0, 21)}…` : n.name}</text>
+              <text x="10" y="39" className="state">{word[n.state]}</text>
+            </g>
+          ))}
+        </svg>
+      </div>
+      {nodes.length === 1 && <p className="small">Nothing depends on it downstream.</p>}
+    </section>
+  )
+}
+
 export default function App() {
   const [state, setState] = useState(null)
   const [incident, setIncident] = useState(null)
@@ -104,7 +143,7 @@ export default function App() {
           <strong>{current}</strong>
           <label>
             <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
-            Local model words the summary
+            {state.groq ? 'Groq words the summary (records leave this machine)' : 'Local model words the summary'}
           </label>
           <label>
             Hide evidence
@@ -157,6 +196,8 @@ export default function App() {
               </div>
               <div><dt>Round</dt><dd>{report.round} of 3</dd></div>
             </dl>
+
+            {report.graph.length > 0 && <Graph nodes={report.graph} found={report.verdict === 'root_cause_found'} />}
 
             <div className="columns">
               <section className="card">

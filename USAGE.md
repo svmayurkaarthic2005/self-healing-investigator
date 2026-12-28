@@ -18,9 +18,10 @@ reply.
 **Machine:** AMD Ryzen 7 7445HS with Radeon 740M graphics, 15.3 GB RAM, Windows 11 Home (10.0.26300). `ollama ps`
 reported the model as 100% on the GPU.
 
-**External services: none.** During an investigation the only network call is to Ollama at `localhost`, with proxies
-off, and DuckDB's external access is turned off during replay. `run_all.ps1` and `run_all.sh` download `duckdb` with
-pip when they set up.
+**External services: none by default.** During an investigation the only network call is to Ollama at `localhost`, with
+proxies off, and DuckDB's external access is turned off during replay. `run_all.ps1` and `run_all.sh` download `duckdb` with
+pip when they set up. If, and only if, `INVESTIGATOR_MODEL=groq` is set, the model prompts, built from masked
+records, go to Groq (`openai/gpt-oss-20b`) over HTTPS instead. No reported run or score used it.
 
 ## Libraries and licences
 
@@ -85,4 +86,4 @@ recorded it in [SPEC.md](SPEC.md). ChatGPT, Gemini and an automated security rev
 the code, and Claude Code fixed problems they found. The web page's layout follows a mock-up from Google Stitch, made
 from a text description of the screen; no Stitch code is in the repository.
 
-At run time the only model used is the local `llama3.1:8b`. It does not decide the verdict or confidence.
+By default the only model used at run time is the local `llama3.1:8b`. It does not decide the verdict or confidence.

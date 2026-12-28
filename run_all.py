@@ -21,6 +21,8 @@ LIMIT = 900  # seconds for one bundle: the 15 minutes an incident is allowed
 
 def model_answers():
     """(use the model, why) without sending it anything about an incident."""
+    if model.groq():
+        return True, f"INVESTIGATOR_MODEL=groq: masked incident records go to Groq ({model.GROQ_MODEL})"
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(model.URL.replace("/api/generate", "/api/tags"), timeout=3) as response:

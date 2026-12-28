@@ -68,6 +68,10 @@ the top gives `insufficient_evidence` with both candidates listed. A false alarm
 A failure with no change record (a `403` seen in both the failed run and a log) reaches `medium`, never `high`,
 because no object changed and there is nothing to replay. With only one of the two it stays `insufficient`.
 
+A timeout or resource error also stays `insufficient` when a configuration change to the same component, made just
+before the failures began, names a limit (time limit, memory, size) that nothing links to the error. The words are
+listed per class in `agent/playbooks.json`, so a limit changed under another name is still passed over.
+
 ## Replay protocol
 
 1. Load the bundle CSVs into an in-memory DuckDB, then disable external access and lock the configuration.
@@ -123,7 +127,7 @@ reviewed, is written once, and applies nothing. The name is whatever was typed: 
 | Writing to the platform | No connector exists; output goes to `out/` and `traces/` only |
 | Secrets and personal data | Masked in `load.py`, by pattern, before anything else sees the text |
 | Instructions hidden in data | Data is never executed as instructions; the model cannot change the decision |
-| Text that gives orders | Flagged by a pattern list, shown to the engineer, not sent to the model, never support for confidence |
+| Text that gives orders | Flagged by a pattern list, shown to the engineer, not sent to the model; the rules cut the instruction out and read the rest |
 | Hostile SQL | Sealed DuckDB, single SELECT, memory cap |
 | Hostile names in a pasted query | Characters outside letters, digits, `_ . -` are replaced |
 | Hostile text in the page | Every string HTML-escaped; no scripts or external links |

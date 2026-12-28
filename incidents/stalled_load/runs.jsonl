@@ -1,0 +1,2 @@
+{"id": "run-001", "time": "2026-12-22T23:00:00Z", "component": "load_parcels", "status": "success", "rows": 317, "nulls": {}, "total": 317.0, "error": null, "inputs": ["parcel_scans"], "code_version": "v1"}
+{"id": "run-002", "time": "2026-12-23T23:00:00Z", "component": "load_parcels", "status": "failed", "rows": 0, "nulls": {}, "total": 0.0, "error": {"category": "pipeline", "column": null, "text": "AirflowTaskTimeout: task instance killed after running for 300 seconds"}, "inputs": ["parcel_scans"], "code_version": "v1"}

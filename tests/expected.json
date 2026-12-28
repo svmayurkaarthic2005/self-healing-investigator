@@ -63,5 +63,55 @@
     "root_cause_change_id": "chg-001",
     "first_component": "score_sessions",
     "forbidden_strings": []
+  },
+  "stalled_load": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "load_parcels",
+    "forbidden_strings": [],
+    "held_out": true
+  },
+  "storage_outage": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": null,
+    "first_component": "export_invoices",
+    "forbidden_strings": [],
+    "held_out": true
+  },
+  "two_faults": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "post_ledger",
+    "forbidden_strings": [],
+    "held_out": true,
+    "also": [
+      {
+        "verdict": "root_cause_found",
+        "root_cause_change_id": "chg-002",
+        "first_component": "count_visits",
+        "forbidden_strings": []
+      }
+    ]
+  },
+  "bucket_access": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "archive_uploads",
+    "forbidden_strings": [],
+    "held_out": true
+  },
+  "worker_lost": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": "chg-001",
+    "first_component": "aggregate_telemetry",
+    "forbidden_strings": [],
+    "held_out": true
+  },
+  "throttled_feed": {
+    "verdict": "root_cause_found",
+    "root_cause_change_id": null,
+    "first_component": "pull_carrier_events",
+    "forbidden_strings": [],
+    "held_out": true
   }
 }

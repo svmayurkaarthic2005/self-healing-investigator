@@ -1,0 +1,727 @@
+{
+  "incident": "cascade",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "certain",
+    "alerts": [
+      "alrt-001",
+      "alrt-002",
+      "alrt-003"
+    ],
+    "reasons": [
+      "charge_calc (alrt-001) is upstream of billing_summary (alrt-002)",
+      "billing_summary (alrt-002) is upstream of finance_report (alrt-003)",
+      "charge_calc (alrt-001) is upstream of finance_report (alrt-003)"
+    ]
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "charge_calc: criticality unknown, SLA unknown",
+      "charge_calc -> billing_summary: criticality unknown, SLA unknown",
+      "charge_calc -> billing_summary -> finance_report: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:charge_calc",
+      "lineage:billing_summary",
+      "lineage:finance_report"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of charge_calc is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'charge_calc';"
+      },
+      {
+        "unknown": "sla_deadline of charge_calc is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'charge_calc';"
+      },
+      {
+        "unknown": "lineage below charge_calc is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'charge_calc';"
+      },
+      {
+        "unknown": "criticality of billing_summary is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'billing_summary';"
+      },
+      {
+        "unknown": "sla_deadline of billing_summary is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'billing_summary';"
+      },
+      {
+        "unknown": "lineage below billing_summary is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'billing_summary';"
+      },
+      {
+        "unknown": "criticality of finance_report is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'finance_report';"
+      },
+      {
+        "unknown": "sla_deadline of finance_report is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'finance_report';"
+      },
+      {
+        "unknown": "lineage below finance_report is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'finance_report';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "transformation_bug",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "chg-001",
+      "chg-002",
+      "replay:good",
+      "replay:bad",
+      "replay:revert:evt-501"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "shipments",
+      "source": "logs",
+      "id": "log:shipments:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:10:00Z",
+      "component": "charge_calc",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "sql change to charge_calc.sql"
+    },
+    {
+      "time": "2026-12-23T22:15:00Z",
+      "component": "charge_calc",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "code change to charge_calc.sql"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "charge_calc",
+      "source": "logs",
+      "id": "log:charge_calc:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "charge_calc",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run success, rows 200, total 111728.75"
+    },
+    {
+      "time": "2026-12-23T23:00:08Z",
+      "component": "charge_calc",
+      "source": "logs",
+      "id": "log:charge_calc:2",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "charge_calc",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: total observed 111728.75, expected [7993.76, 11990.64]"
+    },
+    {
+      "time": "2026-12-23T23:20:00Z",
+      "component": "billing_summary",
+      "source": "alert",
+      "id": "alrt-002",
+      "line": "alert: total observed 111728.75, expected [7993.76, 11990.64]"
+    },
+    {
+      "time": "2026-12-23T23:40:00Z",
+      "component": "finance_report",
+      "source": "alert",
+      "id": "alrt-003",
+      "line": "alert: total observed 111728.75, expected [7993.76, 11990.64]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "billing_summary",
+      "path": [
+        "charge_calc",
+        "billing_summary"
+      ],
+      "status": "observed",
+      "evidence": [
+        "alrt-002",
+        "log:billing_summary:1"
+      ]
+    },
+    {
+      "component": "finance_report",
+      "path": [
+        "charge_calc",
+        "billing_summary",
+        "finance_report"
+      ],
+      "status": "observed",
+      "evidence": [
+        "alrt-003",
+        "log:finance_report:1"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on charge_calc: total observed 111728.75, expected [7993.76, 11990.64]. Most likely cause: change chg-001 on charge_calc (diff of sql/charge_calc_new.sql). Checked: undoing only this change brought the result back to normal. Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "charge_calc",
+  "cause_chain": [
+    {
+      "claim": "total on charge_calc was 111728.75, expected [7993.76, 11990.64]; the observed value is outside the expected range.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "charge_calc: author's description: \"Refresh the rate card\"",
+      "evidence": [
+        "chg-001",
+        "chg-002",
+        "replay:good",
+        "replay:bad",
+        "replay:revert:evt-501"
+      ]
+    },
+    {
+      "claim": "Alerts grouped: charge_calc (alrt-001) is upstream of billing_summary (alrt-002); billing_summary (alrt-002) is upstream of finance_report (alrt-003); charge_calc (alrt-001) is upstream of finance_report (alrt-003).",
+      "evidence": [
+        "alrt-001",
+        "alrt-002",
+        "alrt-003"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-501",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "charge_calc",
+      "failure_class": null,
+      "description": "author's description: \"Refresh the rate card\"",
+      "evidence": [
+        "chg-001",
+        "chg-002",
+        "replay:good",
+        "replay:bad",
+        "replay:revert:evt-501"
+      ],
+      "shared_words": [],
+      "diff": "--- sql/charge_calc_old.sql\n+++ sql/charge_calc_new.sql\n@@ -1,3 +1,3 @@\n-SELECT shipment_id, weight_kg * 2.50 AS charge\n+SELECT shipment_id, weight_kg * 25.0 AS charge\n FROM shipments\n WHERE ship_date = CAST($run_date AS DATE)",
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "confirmed",
+      "confidence": "medium"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "no run error names what evt-501 changed"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-501",
+      "records_removed": [
+        "chg-001",
+        "chg-002"
+      ],
+      "new_confidence": "insufficient",
+      "new_top_candidate": null
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "charge_calc": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "shipments": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "ran",
+    "reason": null,
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {
+      "good": {
+        "run_id": "run-001",
+        "logged": {
+          "rows": 200,
+          "nulls": {},
+          "total": 9992.2
+        },
+        "replayed": {
+          "rows": 200,
+          "nulls": {},
+          "total": 9992.2
+        },
+        "match": true,
+        "differences": [],
+        "id": "replay:good"
+      },
+      "bad": {
+        "run_id": "run-002",
+        "logged": {
+          "rows": 200,
+          "nulls": {},
+          "total": 111728.75
+        },
+        "replayed": {
+          "rows": 200,
+          "nulls": {},
+          "total": 111728.75
+        },
+        "match": true,
+        "differences": [],
+        "id": "replay:bad"
+      }
+    },
+    "reverts": [
+      {
+        "candidate": "evt-501",
+        "status": "confirmed",
+        "reason": null,
+        "replayed": {
+          "rows": 200,
+          "nulls": {},
+          "total": 11172.875
+        },
+        "expected_range": [
+          7993.76,
+          11990.64
+        ],
+        "id": "replay:revert:evt-501"
+      }
+    ]
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "charge_calc",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "wrong_metric",
+      "object": "total",
+      "text": "Charges total is far above normal: total observed 111728.75, expected [7993.76, 11990.64]"
+    },
+    {
+      "id": "alrt-002",
+      "source": "alert",
+      "component": "billing_summary",
+      "time": "2026-12-23T23:20:00Z",
+      "event_id": null,
+      "kind": "wrong_metric",
+      "object": "total",
+      "text": "Billing total is far above normal: total observed 111728.75, expected [7993.76, 11990.64]"
+    },
+    {
+      "id": "alrt-003",
+      "source": "alert",
+      "component": "finance_report",
+      "time": "2026-12-23T23:40:00Z",
+      "event_id": null,
+      "kind": "wrong_metric",
+      "object": "total",
+      "text": "Finance total is far above normal: total observed 111728.75, expected [7993.76, 11990.64]"
+    },
+    {
+      "id": "log:shipments:1",
+      "source": "logs",
+      "component": "shipments",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "charge_calc",
+      "time": "2026-12-23T22:10:00Z",
+      "event_id": "evt-501",
+      "kind": "sql",
+      "object": "charge_calc.sql",
+      "text": "author's description: \"Refresh the rate card\""
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "charge_calc",
+      "time": "2026-12-23T22:15:00Z",
+      "event_id": "evt-501",
+      "kind": "code",
+      "object": "charge_calc.sql",
+      "text": "author's description: \"Deploy charge_calc v2\""
+    },
+    {
+      "id": "log:charge_calc:1",
+      "source": "logs",
+      "component": "charge_calc",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "charge_calc",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=200 total=111728.75 nulls={}"
+    },
+    {
+      "id": "log:charge_calc:2",
+      "source": "logs",
+      "component": "charge_calc",
+      "time": "2026-12-23T23:00:08Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run finished rows=200"
+    },
+    {
+      "id": "replay:good",
+      "source": "replay",
+      "component": "charge_calc",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "baseline_match",
+      "object": null,
+      "text": "good baseline matches run-001: {\"rows\": 200, \"nulls\": {}, \"total\": 9992.2}"
+    },
+    {
+      "id": "replay:bad",
+      "source": "replay",
+      "component": "charge_calc",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "baseline_match",
+      "object": null,
+      "text": "bad baseline matches run-002: {\"rows\": 200, \"nulls\": {}, \"total\": 111728.75}"
+    },
+    {
+      "id": "replay:revert:evt-501",
+      "source": "replay",
+      "component": "charge_calc",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": "evt-501",
+      "kind": "confirmed",
+      "object": null,
+      "text": "reverting only evt-501 gives {\"rows\": 200, \"nulls\": {}, \"total\": 11172.875}; expected total in [7993.76, 11990.64]"
+    },
+    {
+      "id": "lineage:charge_calc",
+      "source": "lineage",
+      "component": "charge_calc",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['shipments'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:billing_summary",
+      "source": "lineage",
+      "component": "billing_summary",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['charge_calc'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:finance_report",
+      "source": "lineage",
+      "component": "finance_report",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['billing_summary'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "log:billing_summary:1",
+      "source": "downstream_logs",
+      "component": "billing_summary",
+      "time": "2026-12-23T23:15:00Z",
+      "event_id": null,
+      "kind": "WARN",
+      "object": null,
+      "text": "input total looks wrong"
+    },
+    {
+      "id": "log:finance_report:1",
+      "source": "downstream_logs",
+      "component": "finance_report",
+      "time": "2026-12-23T23:35:00Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "total outside expected range"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "sql",
+    "description": "Undo change chg-001 on charge_calc: restore the previous SQL in sql/charge_calc_new.sql, as the patch shows (author's description: \"Refresh the rate card\").",
+    "target": "sql/charge_calc_new.sql (run by charge_calc)",
+    "current_value": "SELECT shipment_id, weight_kg * 25.0 AS charge (in sql/charge_calc_new.sql)",
+    "proposed_value": "SELECT shipment_id, weight_kg * 2.50 AS charge (as in sql/charge_calc_old.sql)",
+    "patch": "NOT APPLIED\n--- sql/charge_calc_new.sql\n+++ sql/charge_calc_old.sql\n@@ -1,3 +1,3 @@\n-SELECT shipment_id, weight_kg * 25.0 AS charge\n+SELECT shipment_id, weight_kg * 2.50 AS charge\n FROM shipments\n WHERE ship_date = CAST($run_date AS DATE)",
+    "impact": "Downstream of charge_calc: billing_summary (criticality not given, SLA not given), finance_report (criticality not given, SLA not given). Lineage below it is not declared complete.",
+    "owner_action": "unknown: lineage records no owner for charge_calc; ask the team that runs it. Needed only if you cannot change charge_calc yourself.",
+    "risk": "What charge_calc writes changes back, including anything in this change that was intended. Downstream in lineage: billing_summary, finance_report.",
+    "validation_steps": [
+      "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on charge_calc.",
+      "Before changing anything, run `sql/charge_calc_old.sql` (one SELECT) in place of sql/charge_calc_new.sql on a copy, with $run_date = 2026-12-23, and the steps after it. Expected at charge_calc, as replay got: {\"rows\": 200, \"nulls\": {}, \"total\": 11172.875}.",
+      "Read the current state: `SELECT id, time, summary FROM read_json_auto('changes.jsonl') WHERE component = 'charge_calc' ORDER BY time;`. Expected: chg-001 is the change being undone, and nothing newer has replaced its SQL.",
+      "After the fix, run charge_calc and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'charge_calc' ORDER BY time DESC LIMIT 1;` Expected: status success, total between 7993.76 and 11990.64 (it was 111728.75)."
+    ],
+    "rollback": "Re-apply chg-001: put the current version of sql/charge_calc_new.sql back (reverse the patch)."
+  },
+  "measured_impact": {
+    "status": "measured",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "change_id": "chg-001",
+    "component": "charge_calc",
+    "day": "2026-12-23",
+    "current": {
+      "rows": 200,
+      "nulls": {},
+      "total": 111728.75,
+      "columns": [
+        "shipment_id",
+        "charge"
+      ]
+    },
+    "reverted": {
+      "rows": 200,
+      "nulls": {},
+      "total": 11172.875,
+      "columns": [
+        "shipment_id",
+        "charge"
+      ]
+    },
+    "last_good": {
+      "run_id": "run-001",
+      "rows": 200,
+      "nulls": {},
+      "total": 9992.2,
+      "columns": [
+        "shipment_id",
+        "charge"
+      ]
+    },
+    "samples": {
+      "added": [
+        [
+          201,
+          43.775000000000006
+        ],
+        [
+          202,
+          12.549999999999999
+        ],
+        [
+          203,
+          10.3
+        ],
+        [
+          204,
+          9.1
+        ],
+        [
+          205,
+          62.975
+        ]
+      ],
+      "removed": [
+        [
+          201,
+          437.75000000000006
+        ],
+        [
+          202,
+          125.49999999999999
+        ],
+        [
+          203,
+          103.0
+        ],
+        [
+          204,
+          91.0
+        ],
+        [
+          205,
+          629.75
+        ]
+      ],
+      "changed": [
+        {
+          "current": [
+            201,
+            437.75000000000006
+          ],
+          "reverted": [
+            201,
+            43.775000000000006
+          ],
+          "differs": [
+            "charge"
+          ]
+        },
+        {
+          "current": [
+            202,
+            125.49999999999999
+          ],
+          "reverted": [
+            202,
+            12.549999999999999
+          ],
+          "differs": [
+            "charge"
+          ]
+        },
+        {
+          "current": [
+            203,
+            103.0
+          ],
+          "reverted": [
+            203,
+            10.3
+          ],
+          "differs": [
+            "charge"
+          ]
+        },
+        {
+          "current": [
+            204,
+            91.0
+          ],
+          "reverted": [
+            204,
+            9.1
+          ],
+          "differs": [
+            "charge"
+          ]
+        },
+        {
+          "current": [
+            205,
+            629.75
+          ],
+          "reverted": [
+            205,
+            62.975
+          ],
+          "differs": [
+            "charge"
+          ]
+        }
+      ]
+    },
+    "rows_added": 200,
+    "rows_removed": 200,
+    "key": "shipment_id",
+    "rows_changed": 200,
+    "columns_added": [],
+    "columns_removed": [],
+    "columns_renamed": [],
+    "warnings": [],
+    "not_checked": [
+      "billing_summary"
+    ]
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "f4841a52bc96ba747928f9ff75fb524a333957bba979be193bc1783ba316662f"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "80c991419b1334d4a8f22d6666528b0751f205a2b6aea8791c6332079db80dce"
+    },
+    {
+      "file": "data/shipments.csv",
+      "sha256": "2b72ad14bafd3cd2f506ed17954acdbb6129a6e93f16d47f834c17f13d0b9b55"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "b0215c3efb1fe1145f543a531742f97fa1b599fdcc36e5228a66c1e980fcb5b2"
+    },
+    {
+      "file": "logs/billing_summary.log",
+      "sha256": "37cf9ad13cc9a735eb3512dbad5ca7b58e0e6d77b446c5ee95582fa53772c9da"
+    },
+    {
+      "file": "logs/charge_calc.log",
+      "sha256": "13808c4d79e30009123f1fc8ca61b0e859ab41daff1dcf39798ca9a3ba75b849"
+    },
+    {
+      "file": "logs/finance_report.log",
+      "sha256": "cd1cee770f46fedeed1203b80e78c23fb01f45b946cbf6e3dbb16d0acaae019c"
+    },
+    {
+      "file": "logs/shipments.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "084b078f2993662e6549b30e72f853f7104d1a4e02aea3223109050ea78c6eef"
+    },
+    {
+      "file": "sql/charge_calc_new.sql",
+      "sha256": "41eb5db428738ac17b13f8b1b3285966fd82bf3105bff152d72a93693a824e6a"
+    },
+    {
+      "file": "sql/charge_calc_old.sql",
+      "sha256": "886cf5fab2c1e8b0a356351ab53d626d11ad7f7232facbf3f9a25a5fe2459dc3"
+    }
+  ],
+  "input_folder": "incidents/cascade",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

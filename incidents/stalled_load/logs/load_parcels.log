@@ -1,0 +1,2 @@
+2026-12-23T23:00:00Z INFO run started
+2026-12-23T23:00:40Z ERROR AirflowTaskTimeout: task instance killed after running for 300 seconds

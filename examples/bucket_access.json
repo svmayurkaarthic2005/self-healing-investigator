@@ -1,0 +1,385 @@
+{
+  "incident": "bucket_access",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "insufficient_evidence",
+  "severity": {
+    "lowest": "SEV3",
+    "highest": "SEV3",
+    "reasons": [
+      "archive_uploads: criticality normal, SLA not passed at alert time",
+      "archive_uploads -> archive_index: criticality normal, SLA not passed at alert time"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:archive_uploads",
+      "lineage:archive_index"
+    ],
+    "missing": []
+  },
+  "failure_domain": {
+    "domain": "unknown",
+    "domain_ambiguous": false,
+    "evidence_ids": []
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T14:00:00Z",
+      "component": "archive_uploads",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "permission change to roles/storage.objectAdmin"
+    },
+    {
+      "time": "2026-12-23T16:30:00Z",
+      "component": "archive_uploads",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "config change to owner"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "uploads",
+      "source": "logs",
+      "id": "log:uploads:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "archive_uploads",
+      "source": "logs",
+      "id": "log:archive_uploads:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "archive_uploads",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (other)"
+    },
+    {
+      "time": "2026-12-23T23:00:40Z",
+      "component": "archive_uploads",
+      "source": "logs",
+      "id": "log:archive_uploads:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "archive_uploads",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [279.0, 341.0]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "archive_index",
+      "path": [
+        "archive_uploads",
+        "archive_index"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:archive_index"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on archive_uploads: rows observed 0, expected [279.0, 341.0]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "archive_uploads",
+  "cause_chain": [
+    {
+      "claim": "rows on archive_uploads was 0, expected [279.0, 341.0]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-1301",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "archive_uploads",
+      "failure_class": null,
+      "description": "author's description: \"Narrow what the pipeline account may do on the parcel archive\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:archive_uploads:2"
+      ],
+      "shared_words": [
+        "parcel"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    },
+    {
+      "id": "evt-1302",
+      "type": "change",
+      "change_id": "chg-002",
+      "component": "archive_uploads",
+      "failure_class": null,
+      "description": "author's description: \"Update the job owner label\"",
+      "evidence": [
+        "chg-002"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    },
+    {
+      "id": "generic:archive_uploads",
+      "type": "playbook",
+      "change_id": null,
+      "component": "archive_uploads",
+      "failure_class": "generic",
+      "description": "generic errors; none of the changes since the last good run could be linked (chg-001, chg-002)",
+      "change_note": "none of the changes since the last good run could be linked (chg-001, chg-002)",
+      "unlinked_changes": [
+        "chg-001",
+        "chg-002"
+      ],
+      "evidence": [
+        "run-002",
+        "log:archive_uploads:2"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "beside_one_word": true,
+        "beside_limit": [],
+        "direct_error": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "insufficient",
+  "missing_evidence": [
+    "no run error names what evt-1301 changed",
+    "replay of evt-1301 was not run: no candidate changes SQL held in the bundle",
+    "something that confirms or rules out chg-001: it shares only one word (parcel) with the failed run's error"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-1301",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "medium",
+      "new_top_candidate": "generic:archive_uploads"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "archive_uploads": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "uploads": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "archive_uploads",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "archive_uploads failed: rows observed 0, expected [279.0, 341.0]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "archive_uploads",
+      "time": "2026-12-23T14:00:00Z",
+      "event_id": "evt-1301",
+      "kind": "permission",
+      "object": "roles/storage.objectAdmin",
+      "text": "author's description: \"Narrow what the pipeline account may do on the parcel archive\""
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "archive_uploads",
+      "time": "2026-12-23T16:30:00Z",
+      "event_id": "evt-1302",
+      "kind": "config",
+      "object": "owner",
+      "text": "author's description: \"Update the job owner label\""
+    },
+    {
+      "id": "log:uploads:1",
+      "source": "logs",
+      "component": "uploads",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:archive_uploads:1",
+      "source": "logs",
+      "component": "archive_uploads",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "archive_uploads",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=other: the caller lacks access to bucket parcel-archive"
+    },
+    {
+      "id": "log:archive_uploads:2",
+      "source": "logs",
+      "component": "archive_uploads",
+      "time": "2026-12-23T23:00:40Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "the caller lacks access to bucket parcel-archive"
+    },
+    {
+      "id": "lineage:archive_uploads",
+      "source": "lineage",
+      "component": "archive_uploads",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['uploads'] criticality=normal sla_deadline=2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "lineage:archive_index",
+      "source": "lineage",
+      "component": "archive_index",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['archive_uploads'] criticality=normal sla_deadline=2026-12-24T06:00:00Z"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "no_change",
+    "target": "no change to archive_uploads",
+    "current_value": "rows 0 on archive_uploads, expected [279.0, 341.0]",
+    "proposed_value": "the same: no change is proposed",
+    "patch": "unknown: no change is proposed",
+    "impact": "Downstream of archive_uploads: archive_index (criticality normal, SLA 2026-12-24T06:00:00Z).",
+    "rollback": "Nothing to undo, because no change is made.",
+    "description": "No change proposed: the evidence does not single out a cause. Collect the items in the validation steps, in order.",
+    "risk": "Changing archive_uploads now could change the wrong thing. Downstream in lineage, affected while it waits: archive_index.",
+    "validation_steps": [
+      "Ask the team that runs archive_uploads (lineage records no owner) for this: no run error names what evt-1301 changed. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on archive_uploads; the bundle has none.",
+      "Ask the team that runs archive_uploads (lineage records no owner) for this: replay of evt-1301 was not run: no candidate changes SQL held in the bundle. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on archive_uploads; the bundle has none.",
+      "Ask the team that runs archive_uploads (lineage records no owner) for this: something that confirms or rules out chg-001: it shares only one word (parcel) with the failed run's error. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on archive_uploads; the bundle has none."
+    ],
+    "owner_action": "unknown: lineage records no owner for archive_uploads; ask the team that runs it. Start with them."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "no fix is proposed",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "e6e4075dc452a4c36ca9132ddbce8700eaa7bdbdf6d760513a987db5899f4ebf"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "6ac3d8b9e0ac0fc8c34acd055cf23c3f53f58bffa5e467de033b50eacec0a334"
+    },
+    {
+      "file": "data/uploads.csv",
+      "sha256": "dd93a617a19e82a03ea07483b6101405c0923424a2e4b5f3b03a31a595f5b6d6"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "bf6c58e5d7761580e7d960dcec46644287f932bc7974968e85a23ebade1ecd2d"
+    },
+    {
+      "file": "logs/archive_uploads.log",
+      "sha256": "bd468a37cd9be90dc8c7506418244b8fbece7ab48dad15f8535eff2f831494b3"
+    },
+    {
+      "file": "logs/uploads.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "236a9a1c4a0fb843782d17b553f5865a5d8505420d42b7ea1df2cee932cdc759"
+    },
+    {
+      "file": "sql/archive_uploads.sql",
+      "sha256": "d445d7799751af7d78b5a24a7234502e966b8ade08563e74d26bd5da47f1f53c"
+    }
+  ],
+  "input_folder": "incidents/bucket_access",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

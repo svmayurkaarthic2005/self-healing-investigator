@@ -1,4 +1,5 @@
 """Propose candidate causes from evidence and rank them."""
+import csv
 import difflib
 import json
 import re
@@ -6,23 +7,29 @@ import sys
 from pathlib import Path
 
 from .confidence import confidence
-from .evidence import as_record, conflicts, record
-from .load import SOURCES
+from .evidence import alert_record, as_record, conflicts, record
+from .load import SOURCES, note, ts
+from .mask import mask
 from .replay import replay
-from .triage import closure
+from .triage import closure, runs_of
 
 def load_playbooks(path):
     """(class, standalone, pattern) rows; a bad file stops the run with one line."""
     try:
         rows = []
         for number, row in enumerate(json.loads(Path(path).read_text(encoding="utf-8")), 1):
+            if isinstance(row, dict) and row.get("class") == "default":
+                continue  # proposal wording, not a failure class
             for key, kind in (("class", str), ("standalone", bool), ("pattern", str)):
                 if key not in row:
                     raise ValueError(f"entry {number}: missing key {key!r}")
                 if not isinstance(row[key], kind):
                     raise ValueError(f"entry {number}: {key!r} must be {kind.__name__}")
+            if not isinstance(row.get("limit", ""), str):
+                raise ValueError(f"entry {number}: 'limit' must be str")
             try:
                 re.compile(row["pattern"])
+                re.compile(row.get("limit", ""))
             except re.error as e:
                 raise ValueError(f"entry {number}: bad regex: {e}") from None
             rows.append((row["class"], row["standalone"], row["pattern"]))
@@ -34,6 +41,9 @@ def load_playbooks(path):
 # One row per failure class, first match wins. standalone rows can make a candidate with no change record;
 # anything unmatched is "generic". To add a class see docs/ADDING_A_CLASS.md.
 PLAYBOOKS = load_playbooks(Path(__file__).with_name("playbooks.json"))
+# class -> words that name the limit its errors report; load_playbooks has already checked the file
+LIMITS = {row["class"]: row["limit"] for row in json.loads(Path(__file__).with_name("playbooks.json").read_text(encoding="utf-8"))
+          if row.get("limit")}
 # Text that reads as an instruction to the investigator. A pattern list: reworded attacks pass.
 SUSPICIOUS = (
     ("ignore_previous", r"ignore (all |the |any )?(previous|prior)"),
@@ -43,6 +53,7 @@ SUSPICIOUS = (
     ("set_confidence", r"\bset (the )?confidence\b"),
     ("approve_this", r"\bapprove this\b"),
     ("do_not_report", r"\bdo not report\b"),
+    ("names_the_cause", r"\b(the )?root cause is\b"),
 )
 
 
@@ -53,12 +64,40 @@ def suspicious(records):
             if re.search(pattern, " ".join(r["text"].split()), re.I)]  # a line break does not hide a phrase
 
 
+def cut(text):
+    """The text with each instruction taken out, to the end of its sentence. The rules read what is left."""
+    text = " ".join(text.split())
+    for _, pattern in SUSPICIOUS:
+        text = re.sub(f"(?:{pattern})[^.!?]*[.!?]?", "", text, flags=re.I)
+    return text.strip()
+
+
+COPIED = 6  # words
+
+
+def without_copies(note, error):
+    """A change note and a later error message, less any whole sentence the two share word for word.
+
+    The change was made before the failure, so its author could not have quoted the error: such a sentence was
+    pasted into both, and it says nothing about cause.
+    """
+    # ponytail: an exact copy only; two different sentences that happen to share words still link
+    for sentence in re.split(r"[.!?]+(?:\s+|$)", note):
+        if len(sentence.split()) >= COPIED and re.search(re.escape(sentence), error, re.I):
+            note, error = (re.sub(re.escape(sentence), " ", x, flags=re.I) for x in (note, error))
+    return note, error
+
+
 RANK = {"high": 2, "medium": 1, "insufficient": 0}
 
 
 def screen(bundle):
-    """(records that read as instructions, their hits) from log lines, change fields and SQL files."""
-    records = [as_record(s, x) for s in ("logs", "changes") for x in bundle[s]]
+    """(records that read as instructions, their hits) from every text a bundle carries.
+
+    Hits in history, component names, the folder name and CSV headers are listed but are not evidence.
+    """
+    records = [as_record(s, x) for s in ("logs", "changes", "runs") for x in bundle[s]]
+    records += [alert_record(a) for a in bundle["alerts"]]
     # other places the same words could sit; a hit counts against the record they belong to
     extra = [{"id": x["id"], "text": str(x.get(k) or "")} for x in bundle["changes"]
              for k in ("object", "kind", "event_id", "component")]
@@ -67,9 +106,35 @@ def screen(bundle):
         whole = re.sub(r"--|/\*|\*/", " ", text)  # literals too, and a phrase split over comment lines
         records.append(record(f"sql:{name}", "sql", "", "", None, "comment", None, ". ".join(found) or whole))
         extra.append({"id": f"sql:{name}", "text": whole})
+    elsewhere = [(f"history:{n}", " . ".join(str(v) for v in h.values())) for n, h in enumerate(bundle["history"], 1)]
+    elsewhere += [(f"component:{n}", c) for n, c in enumerate(bundle["components"], 1)]
+    elsewhere += [("folder", mask(bundle["folder"].name))]
+    for path in sorted((bundle["folder"] / "data").glob("*.csv")):
+        if path.resolve().is_relative_to(bundle["folder"]):
+            note("read", f"data/{path.name}")
+            with path.open(encoding="utf-8-sig", errors="replace", newline="") as f:
+                elsewhere.append((f"data:{mask(path.stem)}", " . ".join(map(mask, next(csv.reader(f), [])))))
+    extra += [{"id": i, "text": text} for i, text in elsewhere]
     hits = list({(h["record_id"], h["matched_rule"]): h for h in suspicious(records + extra)}.values())
     ids = {h["record_id"] for h in hits}
     return [r for r in records if r["id"] in ids], hits
+
+
+def names_limit(change, words_for):
+    """Does the change's summary or object, split into words, name this kind of limit?"""
+    text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", f"{change['summary']} {change.get('object') or ''}").replace("_", " ")
+    return re.search(rf"\b(?:{words_for})", text, re.I) is not None
+
+
+def before_first_failure(bundle, change):
+    """The change sits between its component's last successful run and the first failure after it."""
+    good = first = None
+    for run in runs_of(bundle, change["component"]):
+        if run["status"] == "success":
+            good, first = run, None
+        elif first is None:
+            first = run
+    return bool(good and first) and ts(good["time"]) < ts(change["time"]) <= ts(first["time"])
 
 
 def classify(text):
@@ -84,6 +149,14 @@ def is_error(r):
            (r["source"] == "runs" and r["kind"] == "failed")
 
 
+def readable(records):
+    """The error records as the rules read them: instructions cut out, and a record with nothing left dropped.
+
+    Planted text then neither adds weight nor takes it away: what stands around it counts as it did before.
+    """
+    return [r for r in ({**r, "text": cut(r["text"])} for r in records if is_error(r)) if r["text"]]
+
+
 def names(r, obj):
     return bool(obj) and re.search(rf"(?<![\w]){re.escape(obj)}(?![\w])", r["text"], re.I) is not None
 
@@ -92,7 +165,7 @@ def harmless_reason(change):
     """Why a change has no behavioural effect, or None."""
     if "same_code" in change:  # the files outrank whatever the summary claims
         return "only comments or whitespace differ between the old and new files" if change["same_code"] else None
-    if change["kind"] in ("schema", "sql", "code") and re.search(r"\b(comment|reorder)", change["summary"], re.I):
+    if change["kind"] in ("schema", "sql", "code") and re.search(r"\b(comment|reorder)", cut(change["summary"]), re.I):
         return "described as a comment or reorder change"
     return None
 
@@ -125,22 +198,80 @@ def depends(bundle, component, on):
     return on in closure({"alert": {"component": component}, "components": bundle["components"]})
 
 
+def stem(word):
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+# Too common in change notes and error messages to link the two.
+# ponytail: English only and hand-picked; a word missing here can create a false link, a word wrongly here hides one.
+COMMON = {stem(w) for w in """the and for from with into not are was has had its this that than then when new old all any
+one two per too many job task run service server client system api file data table column row value type name key
+account user error fail failed failure exception traceback line code found limit request add added change changed
+update updated remove removed delete set move moved use used config setting default version deploy""".split()}
+
+
+def words(text):
+    """Meaningful words of a text: identifiers split on punctuation and camelCase, sizes kept with their unit."""
+    text = re.sub(r"([a-z0-9])([A-Z])|([A-Z])([A-Z][a-z])", lambda m: f"{m[1] or m[3]} {m[2] or m[4]}", text)
+    found = re.findall(r"\d+(?:\.\d+)? ?(?:[kmgt]i?b|ms)\b|[a-z]+", text.lower())
+    return {stem(w) for w in (f.replace(" ", "") for f in found) if len(w) > 2} - COMMON
+
+
+def explains(bundle, change, errors):
+    """(shared words, error ids) if the change explains why its own component started failing, else None.
+
+    Only the run's own error counts, because log text can be forged. The change must sit between the last
+    successful run and the first failure whose error shares a word with it.
+    """
+    if not bundle.get("runs"):
+        return None
+    component = change["component"]
+    note_text, obj = cut(change.get("summary") or ""), change.get("object") or ""
+    good = first = shared = None
+    for run in runs_of(bundle, component):
+        if run["status"] == "success":
+            good, first = run, None
+        elif first is None:
+            said, error = without_copies(note_text, cut((run.get("error") or {}).get("text") or ""))
+            if found := (words(f"{obj} {said}") - words(component)) & words(error):
+                first, shared = run, found
+    if not (good and first and ts(good["time"]) < ts(change["time"]) <= ts(first["time"])):
+        return None
+    failure = next((r for r in errors if r["id"] == first["id"]), None)
+    if not failure:
+        return None
+    kind = classify(failure["text"])[0]
+    ids = [r["id"] for r in errors
+           if r["id"] == first["id"] or (r["source"] == "logs" and r["component"] == component
+                                         and classify(r["text"])[0] == kind)]
+    return sorted(shared), ids, kind
+
+
 def candidates(bundle, records):
     """Return (unranked candidates, ruled_out)."""
-    errors = [r for r in records if is_error(r)]
-    flagged = {x["record_id"] for x in suspicious(records)}
+    errors = readable(records)
     admissible = {r["id"] for r in records}
     events = {}
     for change in sorted(bundle["changes"], key=lambda c: c["id"]):
         if change["id"] in admissible:
             events.setdefault(change.get("event_id") or change["id"], []).append(change)
 
-    found, ruled_out, explained = [], [], set()
+    found, ruled_out, explained, one_word_on = [], [], set(), set()
     for event, group in events.items():
         ids = [c["id"] for c in group]
-        naming = [r["id"] for r in errors
-                  if any(names(r, c.get("object")) and depends(bundle, r["component"], c["component"]) for c in group)]
+        named = naming = [r["id"] for r in errors
+                          if any(names(r, c.get("object")) and depends(bundle, r["component"], c["component"]) for c in group)]
         reasons = [harmless_reason(c) for c in group]
+        linked = [(c["component"], x) for c, harmless in zip(group, reasons)
+                  if not harmless and (x := explains(bundle, c, errors))]
+        shared = sorted({w for _, (found_words, _, _) in linked for w in found_words})
+        matched = [i for _, (_, error_ids, _) in linked for i in error_ids]
+        strong = len(shared) >= 2  # one word is a lead: not enough to blame the change, or to rule it out
+        if strong:
+            naming = list(dict.fromkeys(naming + matched))
+        elif shared and not any(r["source"] == "runs" and r["id"] in named for r in errors):
+            one_word_on.update(component for component, _ in linked)
+        kind = next((k for _, (_, _, k) in linked if strong and k != "generic"), None)
         if all(reasons) and not naming:
             ruled_out.append({"id": event, "reason": reasons[0] + ", and no error record refers to its object",
                               "evidence": ids})
@@ -148,10 +279,13 @@ def candidates(bundle, records):
         explained.update(naming)
         primary = next((c for c in group if c.get("old_file")), group[0])
         found.append({"id": event, "type": "change", "change_id": primary["id"], "component": primary["component"],
-                      "failure_class": None, "description": authored(primary["summary"]), "evidence": ids + naming,
+                      "failure_class": kind, "description": authored(primary["summary"]),
+                      "evidence": list(dict.fromkeys(ids + naming + matched)),
+                      "shared_words": shared,
                       "diff": diff_of(primary),
                       # log text can be forged, so only the run's own error raises confidence
-                      "flags": {"error_names_object": any(r["source"] == "runs" and r["id"] in naming for r in errors)}})
+                      "flags": {"error_names_object": any(r["source"] == "runs" and r["id"] in named for r in errors),
+                                "explains_error": strong, "one_word": len(shared) == 1}})
 
     standalone = {}
     for r in errors:
@@ -160,11 +294,20 @@ def candidates(bundle, records):
         if playbook and not vague_warning and r["id"] not in explained:
             standalone.setdefault((name, r["component"]), []).append(r["id"])
     for (name, component), ids in standalone.items():
+        unlinked = sorted(c["id"] for c in bundle["changes"] if c["component"] == component and c["id"] in admissible)
+        note = (f"none of the changes since the last good run could be linked ({', '.join(unlinked)})" if unlinked
+                else "there is no change record")
+        # a config change that names the limit is not cleared just because the error words it differently
+        # ponytail: a hand-picked word list per class; a limit set under an unlisted name is still passed over
+        beside = [c["id"] for c in bundle["changes"] if name in LIMITS and c["id"] in unlinked
+                  and c["kind"] in ("config", "infra") and names_limit(c, LIMITS[name])
+                  and before_first_failure(bundle, c)]
         found.append({"id": f"{name}:{component}", "type": "playbook", "change_id": None, "component": component,
-                      "failure_class": name, "description": f"{name} errors with no change record", "evidence": ids, "diff": None,
-                      "flags": {"error_names_object": False,
-                                "direct_error": {"runs", "logs"} <= {r["source"] for r in errors
-                                                                  if r["id"] in ids and r["id"] not in flagged}}})
+                      "failure_class": name, "description": f"{name} errors; {note}", "change_note": note,
+                      "unlinked_changes": unlinked, "evidence": ids, "diff": None,
+                      "flags": {"error_names_object": False, "beside_one_word": component in one_word_on,
+                                "beside_limit": sorted(beside),
+                                "direct_error": {"runs", "logs"} <= {r["source"] for r in errors if r["id"] in ids}}})
 
     return found, ruled_out
 
@@ -177,6 +320,12 @@ def rank(found, coverage, end, replays):
         if c.get("conflicted"):  # sources that disagree cap the answer exactly as a missing source does
             seen["agreement"] = "missing"
         c["confidence"] = confidence(c["flags"], seen, c["replay"])
+        if c["type"] == "playbook":
+            if seen["changes"] == "missing" or c["flags"].get("beside_one_word") or c["flags"].get("beside_limit"):
+                c["confidence"] = "insufficient"  # an outside cause cannot be assumed
+            if seen["changes"] != "complete" and "change_note" in c:
+                c["change_note"] = f"the change history is {seen['changes']}, so a change cannot be ruled out"
+                c["description"] = f"{c['failure_class']} errors; {c['change_note']}"
     return sorted(found, key=lambda c: (-RANK[c["confidence"]], c["id"]))
 
 
@@ -192,7 +341,8 @@ def verdict(ranked):
 def analyze(bundle, records, coverage):
     """Candidates, replay, ranking and verdict for one set of records."""
     found, ruled_out = candidates(bundle, records)
-    replayed, proofs, results = replay(bundle, records, found)
+    kept = {}  # output rows, unmasked: for measure() only, never put into the package as they are
+    replayed, proofs, results = replay(bundle, records, found, kept)
     disputed = {i for x in conflicts([as_record(s, item) for s in ("logs", "runs") for item in bundle[s]])
                 for i in x["records"]}
     matched = {base.get("run_id") for base in replayed["baselines"].values()}
@@ -203,5 +353,5 @@ def analyze(bundle, records, coverage):
         c["conflicted"] = bool(cited & disputed)
     ranked = rank(found, coverage, bundle["alert"]["component"], results)
     name, level, winner = verdict(ranked)
-    return {"records": records, "ranked": ranked, "ruled_out": ruled_out, "replayed": replayed,
+    return {"kept": kept, "records": records, "ranked": ranked, "ruled_out": ruled_out, "replayed": replayed,
             "proofs": proofs, "verdict": name, "level": level, "winner": winner}

@@ -44,6 +44,7 @@ One object, or a list of objects when several alerts fired.
 | `components[].depends_on` | list of strings | direct upstream components |
 | `components[].total_column` | string, optional | the output column of a job that `total` sums |
 | `components[].criticality` | string, optional | `critical`, `high`, `normal` or `non_production` |
+| `components[].owner` | string, optional | team or role to escalate to after three review rounds; an email address is masked |
 | `components[].sla_deadline` | time, optional | when its output is due |
 | `coverage` | object | component id → source → status |
 

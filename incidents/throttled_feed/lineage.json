@@ -1,0 +1,49 @@
+{
+  "components": [
+    {
+      "id": "carrier_events",
+      "type": "table",
+      "depends_on": [],
+      "criticality": "normal",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "pull_carrier_events",
+      "type": "job",
+      "depends_on": [
+        "carrier_events"
+      ],
+      "criticality": "normal",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "carrier_status",
+      "type": "table",
+      "depends_on": [
+        "pull_carrier_events"
+      ],
+      "criticality": "normal",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    }
+  ],
+  "coverage": {
+    "carrier_events": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "pull_carrier_events": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "carrier_status": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  }
+}

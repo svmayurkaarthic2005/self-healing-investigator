@@ -1,23 +1,167 @@
 {
   "incident": "sql_bug",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
   "verdict": "root_cause_found",
-  "summary": "Verdict: root_cause_found. Confidence: medium. The root cause of the issue was found to be a code change in the daily_revenue component, which was deployed on the same day as the incident. The change was made to the daily_revenue.sql file and was related to the daily revenue calculation.",
-  "summary_source": "model",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "daily_revenue: criticality unknown, SLA unknown",
+      "daily_revenue -> revenue_report: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:daily_revenue",
+      "lineage:revenue_report"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of daily_revenue is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'daily_revenue';"
+      },
+      {
+        "unknown": "sla_deadline of daily_revenue is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'daily_revenue';"
+      },
+      {
+        "unknown": "lineage below daily_revenue is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'daily_revenue';"
+      },
+      {
+        "unknown": "criticality of revenue_report is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'revenue_report';"
+      },
+      {
+        "unknown": "sla_deadline of revenue_report is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'revenue_report';"
+      },
+      {
+        "unknown": "lineage below revenue_report is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'revenue_report';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "transformation_bug",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "chg-001",
+      "chg-002",
+      "replay:good",
+      "replay:bad",
+      "replay:revert:evt-101"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "orders",
+      "source": "logs",
+      "id": "log:orders:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:10:00Z",
+      "component": "daily_revenue",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "sql change to daily_revenue.sql"
+    },
+    {
+      "time": "2026-12-23T22:20:00Z",
+      "component": "daily_revenue",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "code change to daily_revenue.sql"
+    },
+    {
+      "time": "2026-12-23T22:20:00Z",
+      "component": "daily_revenue",
+      "source": "logs",
+      "id": "log:daily_revenue:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:35:00Z",
+      "component": "customers",
+      "source": "changes",
+      "id": "chg-003",
+      "line": "schema change to region"
+    },
+    {
+      "time": "2026-12-23T22:35:00Z",
+      "component": "customers",
+      "source": "logs",
+      "id": "log:customers:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "daily_revenue",
+      "source": "logs",
+      "id": "log:daily_revenue:2",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "daily_revenue",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run success, rows 211, total 21240.95"
+    },
+    {
+      "time": "2026-12-23T23:00:09Z",
+      "component": "daily_revenue",
+      "source": "logs",
+      "id": "log:daily_revenue:3",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "revenue_report",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: total observed 21240.95, expected [28850.54, 35261.78]"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "revenue_report",
+      "source": "logs",
+      "id": "log:revenue_report:1",
+      "line": "WARN log line"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "revenue_report",
+      "path": [
+        "daily_revenue",
+        "revenue_report"
+      ],
+      "status": "observed",
+      "evidence": [
+        "alrt-001",
+        "log:revenue_report:1"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on revenue_report: total observed 21240.95, expected [28850.54, 35261.78]. Most likely cause: change chg-001 on daily_revenue (diff of sql/daily_revenue_new.sql). Checked: undoing only this change brought the result back to normal. Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
   "summary_evidence": [
     "alrt-001",
-    "log:orders:1",
-    "chg-001",
-    "chg-002",
-    "log:daily_revenue:1",
-    "chg-003",
-    "log:customers:1",
-    "log:daily_revenue:2",
-    "run-002",
-    "log:daily_revenue:3",
-    "log:revenue_report:1",
-    "replay:good",
-    "replay:bad",
-    "replay:revert:evt-101"
+    "run-002"
   ],
   "first_component": "daily_revenue",
   "cause_chain": [
@@ -29,7 +173,7 @@
       ]
     },
     {
-      "claim": "daily_revenue: Tidy up the revenue query join",
+      "claim": "daily_revenue: author's description: \"Tidy up the revenue query join\"",
       "evidence": [
         "chg-001",
         "chg-002",
@@ -46,7 +190,7 @@
       "change_id": "chg-001",
       "component": "daily_revenue",
       "failure_class": null,
-      "description": "Tidy up the revenue query join",
+      "description": "author's description: \"Tidy up the revenue query join\"",
       "evidence": [
         "chg-001",
         "chg-002",
@@ -54,9 +198,14 @@
         "replay:bad",
         "replay:revert:evt-101"
       ],
+      "shared_words": [],
+      "diff": "--- sql/daily_revenue_old.sql\n+++ sql/daily_revenue_new.sql\n@@ -1,4 +1,4 @@\n SELECT o.order_id, c.region, o.amount\n FROM orders o\n-LEFT JOIN customers c ON c.customer_id = o.customer_id\n+INNER JOIN customers c ON c.customer_id = o.customer_id\n WHERE o.order_date = CAST($run_date AS DATE)",
       "flags": {
-        "error_names_object": false
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
       },
+      "conflicted": false,
       "replay": "confirmed",
       "confidence": "medium"
     }
@@ -72,7 +221,7 @@
   ],
   "confidence": "medium",
   "missing_evidence": [
-    "no error record names what evt-101 changed"
+    "no run error names what evt-101 changed"
   ],
   "what_would_change_the_answer": [
     {
@@ -200,7 +349,7 @@
       "event_id": "evt-101",
       "kind": "sql",
       "object": "daily_revenue.sql",
-      "text": "Tidy up the revenue query join"
+      "text": "author's description: \"Tidy up the revenue query join\""
     },
     {
       "id": "chg-002",
@@ -210,7 +359,7 @@
       "event_id": "evt-101",
       "kind": "code",
       "object": "daily_revenue.sql",
-      "text": "Deploy daily_revenue v2"
+      "text": "author's description: \"Deploy daily_revenue v2\""
     },
     {
       "id": "log:daily_revenue:1",
@@ -230,7 +379,7 @@
       "event_id": "evt-102",
       "kind": "schema",
       "object": "region",
-      "text": "Add a column comment on customers.region"
+      "text": "author's description: \"Add a column comment on customers.region\""
     },
     {
       "id": "log:customers:1",
@@ -311,19 +460,183 @@
       "kind": "confirmed",
       "object": null,
       "text": "reverting only evt-101 gives {\"rows\": 300, \"nulls\": {\"region\": 89}, \"total\": 30322.1}; expected total in [28850.54, 35261.78]"
+    },
+    {
+      "id": "lineage:daily_revenue",
+      "source": "lineage",
+      "component": "daily_revenue",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['orders', 'customers'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:revenue_report",
+      "source": "lineage",
+      "component": "revenue_report",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['daily_revenue'] criticality=not given sla_deadline=not given"
     }
   ],
   "proposed_change": {
-    "description": "Revert or correct change chg-001 on daily_revenue (Tidy up the revenue query join).",
     "status": "not_applied",
-    "risk": "Reverting may break anything that already relies on the change.",
+    "type": "sql",
+    "description": "Undo change chg-001 on daily_revenue: restore the previous SQL in sql/daily_revenue_new.sql, as the patch shows (author's description: \"Tidy up the revenue query join\").",
+    "target": "sql/daily_revenue_new.sql (run by daily_revenue)",
+    "current_value": "INNER JOIN customers c ON c.customer_id = o.customer_id (in sql/daily_revenue_new.sql)",
+    "proposed_value": "LEFT JOIN customers c ON c.customer_id = o.customer_id (as in sql/daily_revenue_old.sql)",
+    "patch": "NOT APPLIED\n--- sql/daily_revenue_new.sql\n+++ sql/daily_revenue_old.sql\n@@ -1,4 +1,4 @@\n SELECT o.order_id, c.region, o.amount\n FROM orders o\n-INNER JOIN customers c ON c.customer_id = o.customer_id\n+LEFT JOIN customers c ON c.customer_id = o.customer_id\n WHERE o.order_date = CAST($run_date AS DATE)",
+    "impact": "Downstream of daily_revenue: revenue_report (criticality not given, SLA not given). Lineage below it is not declared complete.",
+    "owner_action": "unknown: lineage records no owner for daily_revenue; ask the team that runs it. Needed only if you cannot change daily_revenue yourself.",
+    "risk": "What daily_revenue writes changes back, including anything in this change that was intended. Downstream in lineage: revenue_report.",
     "validation_steps": [
-      "Review the diff of chg-001 with its owner.",
-      "Re-run the affected components on a non-production copy.",
-      "Confirm the alert metric is back inside its expected range."
+      "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on daily_revenue.",
+      "Before changing anything, run `sql/daily_revenue_old.sql` (one SELECT) in place of sql/daily_revenue_new.sql on a copy, with $run_date = 2026-12-23, and the steps after it. Expected at daily_revenue, as replay got: {\"rows\": 300, \"nulls\": {\"region\": 89}, \"total\": 30322.1}.",
+      "Read the current state: `SELECT id, time, summary FROM read_json_auto('changes.jsonl') WHERE component = 'daily_revenue' ORDER BY time;`. Expected: chg-001 is the change being undone, and nothing newer has replaced its SQL.",
+      "After the fix, run daily_revenue and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'daily_revenue' ORDER BY time DESC LIMIT 1;` Expected: status success, total between 28850.54 and 35261.78 (it was 21240.95)."
     ],
-    "rollback": "Re-apply change chg-001 if the revert does not clear the alert."
+    "rollback": "Re-apply chg-001: put the current version of sql/daily_revenue_new.sql back (reverse the patch)."
+  },
+  "measured_impact": {
+    "status": "measured",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "change_id": "chg-001",
+    "component": "daily_revenue",
+    "day": "2026-12-23",
+    "current": {
+      "rows": 211,
+      "nulls": {},
+      "total": 21240.95,
+      "columns": [
+        "order_id",
+        "region",
+        "amount"
+      ]
+    },
+    "reverted": {
+      "rows": 300,
+      "nulls": {
+        "region": 89
+      },
+      "total": 30322.1,
+      "columns": [
+        "order_id",
+        "region",
+        "amount"
+      ]
+    },
+    "last_good": {
+      "run_id": "run-001",
+      "rows": 300,
+      "nulls": {
+        "region": 97
+      },
+      "total": 32056.16,
+      "columns": [
+        "order_id",
+        "region",
+        "amount"
+      ]
+    },
+    "samples": {
+      "added": [
+        [
+          308,
+          null,
+          88.2
+        ],
+        [
+          309,
+          null,
+          38.86
+        ],
+        [
+          314,
+          null,
+          112.44
+        ],
+        [
+          316,
+          null,
+          117.26
+        ],
+        [
+          350,
+          null,
+          27.62
+        ]
+      ],
+      "removed": [],
+      "changed": []
+    },
+    "rows_added": 89,
+    "rows_removed": 0,
+    "key": "order_id",
+    "rows_changed": 0,
+    "columns_added": [],
+    "columns_removed": [],
+    "columns_renamed": [],
+    "warnings": [],
+    "not_checked": []
   },
   "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "fbcbfd98f04deed80cb6364a258211900dc53340eeb0a155ea487bbba2dc0f14"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "4f66ca4ba1441d672b1eeffd4a93124e769f812f5e5da3a1c7a027db4ea7c386"
+    },
+    {
+      "file": "data/customers.csv",
+      "sha256": "17960149fad50626d25b860026eb9d8531cbf3ee8326ec103438e311390e0ba2"
+    },
+    {
+      "file": "data/orders.csv",
+      "sha256": "ebb8ff6c2fb6cbe9f50fa8609bd6ca7e9d6e52e00df9fd0dc696b2e4d0970e6b"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "fb4278f69ede65dd7681c23840f05de24a332a087b1873a227d3c303407ab1ec"
+    },
+    {
+      "file": "logs/customers.log",
+      "sha256": "0006c0765fdacbbc67482099da2328056e2fc46b191de41d4efac44b278bfb5f"
+    },
+    {
+      "file": "logs/daily_revenue.log",
+      "sha256": "01d7de1eca2ecc7d42221e19d817d1abd2dee9a84c25fd2284ea7bde5f7327b4"
+    },
+    {
+      "file": "logs/orders.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "logs/revenue_report.log",
+      "sha256": "3ab56cf225984e8b324df709b84ffc5df4e8e3e45a9be5368b65f57da2a395ae"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "1192b514c87e7b130520a97d8c52580d2a5256a1f0b002ce350800d04b555dea"
+    },
+    {
+      "file": "sql/daily_revenue_new.sql",
+      "sha256": "586ec2d1458ab4465412616e98399a885b56dd003fc49d56617bcde2992d4ec6"
+    },
+    {
+      "file": "sql/daily_revenue_old.sql",
+      "sha256": "38e2a656bea139b6391b3744787f584824a3756326ebb44ac176ac9af648aeab"
+    }
+  ],
+  "input_folder": "incidents/sql_bug",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
   "decision": null
 }

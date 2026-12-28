@@ -74,15 +74,20 @@ def alert(aid, time, component, signal, metric, observed, expected_range, messag
             "observed": observed, "expected_range": expected_range, "message": message}
 
 
-def lineage(components, missing=(), total_columns=None):
+def lineage(components, missing=(), total_columns=None, facts=None):
     """components: (id, type, depends_on). missing: (component, source) pairs without full coverage.
-    total_columns: job id -> result column summed into a run's total (otherwise total is the row count)."""
+    total_columns: job id -> result column summed into a run's total (otherwise total is the row count).
+    facts: id -> (criticality, sla_deadline). Giving them also declares the lineage below each component complete."""
     coverage = {c[0]: {"logs": "complete", "runs": "complete", "changes": "complete"} for c in components}
     for comp, source in missing:
         coverage[comp][source] = "missing"
-    totals = total_columns or {}
+    totals, facts = total_columns or {}, facts or {}
+    for comp in facts:
+        coverage[comp]["lineage"] = "complete"
     return {"components": [{"id": i, "type": t, "depends_on": d,
-                            **({"total_column": totals[i]} if i in totals else {})} for i, t, d in components],
+                            **({"total_column": totals[i]} if i in totals else {}),
+                            **(dict(zip(("criticality", "sla_deadline"), facts[i])) if i in facts else {})}
+                           for i, t, d in components],
             "coverage": coverage}
 
 
@@ -506,8 +511,118 @@ def app_code(folder, rng):
     }
 
 
+# ---- held out: written, with their answers, after the rules; no rule was changed for them ----------------
+
+PASSED, AHEAD = "2026-12-23T23:00:00Z", "2026-12-24T06:00:00Z"  # an SLA before, or after, the alerts
+
+
+def held(expected, **more):
+    return {**expected, "held_out": True, **more}
+
+
+def one_job(folder, rng, table, job, out, error, category, changes, expected, criticality, deadline, level="ERROR"):
+    """A source table, one job that fails on the second day, and what the job writes."""
+    good, _ = daily(folder, rng, table, ["row_id", "load_date", "amount"],
+                    {"row_id": "INTEGER", "load_date": "DATE", "amount": "DECIMAL(10,2)"}, job,
+                    f"SELECT row_id, amount FROM {table} WHERE load_date = CAST($run_date AS DATE)",
+                    lambda day: (f"{rng.uniform(5, 500):.2f}",))
+    parts = [(table, "table", []), (job, "job", [table]), (out, "table", [job])]
+    return {
+        "lineage": lineage(parts, facts={i: (criticality, deadline) for i, _, _ in parts}),
+        "runs": failed(job, error, category, [table], good),
+        "changes": changes,
+        "logs": {table: ["2026-12-23T22:00:00Z INFO load finished"],
+                 job: ["2026-12-23T23:00:00Z INFO run started", f"2026-12-23T23:00:40Z {level} {error}"]},
+        "alert": job_failed(job, good),
+        "expected": expected,
+    }
+
+
+def label(cid, job, event, summary="Update the job owner label", obj="owner"):
+    """The harmless change."""
+    return change(cid, "2026-12-23T16:30:00Z", job, "config", summary, obj, event)
+
+
+def stalled_load(folder, rng):
+    """Pipeline failure: the orchestrator kills a task that used to have time to finish."""
+    return one_job(folder, rng, "parcel_scans", "load_parcels", "parcels",
+                   "AirflowTaskTimeout: task instance killed after running for 300 seconds", "pipeline",
+                   [change("chg-001", "2026-12-23T15:00:00Z", "load_parcels", "config",
+                           "Cut the load task's time limit from 60 to 5 minutes", "task_time_limit_minutes", "evt-1101"),
+                    label("chg-002", "load_parcels", "evt-1102")],
+                   held(answer("root_cause_found", "chg-001", "load_parcels")), "critical", PASSED)
+
+
+def storage_outage(folder, rng):
+    """Cloud service degradation: the provider's storage answers 503; nothing of ours changed."""
+    return one_job(folder, rng, "invoices", "export_invoices", "invoice_files",
+                   "503 Service Unavailable: backend error from object storage, please retry", "service",
+                   [label("chg-001", "export_invoices", "evt-1201", "Rename the job's schedule label",
+                          "schedule_label")],
+                   held(answer("root_cause_found", None, "export_invoices")), "high", AHEAD)
+
+
+def bucket_access(folder, rng):
+    """A permission failure in words no pattern knows."""
+    return one_job(folder, rng, "uploads", "archive_uploads", "archive_index",
+                   "the caller lacks access to bucket parcel-archive", "other",
+                   [change("chg-001", "2026-12-23T14:00:00Z", "archive_uploads", "permission",
+                           "Narrow what the pipeline account may do on the parcel archive",
+                           "roles/storage.objectAdmin", "evt-1301"),
+                    label("chg-002", "archive_uploads", "evt-1302")],
+                   held(answer("root_cause_found", "chg-001", "archive_uploads")), "normal", AHEAD)
+
+
+def worker_lost(folder, rng):
+    """A resource failure in words no pattern knows."""
+    return one_job(folder, rng, "telemetry", "aggregate_telemetry", "telemetry_daily",
+                   "executor lost: the process was terminated for exceeding its container limits", "other",
+                   [change("chg-001", "2026-12-23T13:00:00Z", "aggregate_telemetry", "config",
+                           "Move the executors from the large size to the small one", "executor_size", "evt-1401"),
+                    label("chg-002", "aggregate_telemetry", "evt-1402", "Move job alerts to the new channel",
+                          "alert_channel")],
+                   held(answer("root_cause_found", "chg-001", "aggregate_telemetry")), "high", PASSED)
+
+
+def throttled_feed(folder, rng):
+    """A provider limit in words no pattern knows, with no change behind it."""
+    return one_job(folder, rng, "carrier_events", "pull_carrier_events", "carrier_status",
+                   "carrier API is throttling us: the request budget for this minute is used up", "other",
+                   [label("chg-001", "pull_carrier_events", "evt-1501", "Update the job description", "description")],
+                   held(answer("root_cause_found", None, "pull_carrier_events")), "normal", PASSED)
+
+
+def two_faults(folder, rng):
+    """Two alerts on separate branches, five minutes apart, with nothing to do with each other."""
+    ledger = one_job(folder, rng, "journal", "post_ledger", "trial_balance",
+                     "permission denied for table journal: role ledger_writer has no SELECT", "permission",
+                     [change("chg-001", "2026-12-23T12:00:00Z", "post_ledger", "permission",
+                             "Revoke SELECT on journal from ledger_writer", "journal", "evt-1601")],
+                     None, "critical", AHEAD)
+    visits = one_job(folder, rng, "web_hits", "count_visits", "visit_dashboard",
+                     "container killed: out of memory at the 1 GB limit", "resources",
+                     [change("chg-002", "2026-12-23T13:00:00Z", "count_visits", "config",
+                             "Lower the worker memory from 4 GB to 1 GB", "worker_memory", "evt-1701")],
+                     None, "non_production", AHEAD)
+    second = visits["alert"] | {"id": "alrt-002", "time": "2026-12-23T23:10:00Z"}
+    both = {key: ledger["lineage"][key] for key in ("components", "coverage")}
+    both["components"] = both["components"] + visits["lineage"]["components"]
+    both["coverage"] = both["coverage"] | visits["lineage"]["coverage"]
+    renamed = [r | {"id": f"run-{n:03}"} for n, r in enumerate(visits["runs"], 3)]
+    return {
+        "lineage": both,
+        "runs": ledger["runs"] + renamed,
+        "changes": ledger["changes"] + visits["changes"],
+        "logs": ledger["logs"] | visits["logs"],
+        "alert": [ledger["alert"], second],
+        "expected": held(answer("root_cause_found", "chg-001", "post_ledger"),
+                         also=[answer("root_cause_found", "chg-002", "count_visits")]),
+    }
+
+
 BUNDLES = [sql_bug, schema_change, unknown, false_alarm, cascade,
-           perm_denied, rate_limit, out_of_memory, null_spike, app_code]
+           perm_denied, rate_limit, out_of_memory, null_spike, app_code,
+           stalled_load, storage_outage, two_faults, bucket_access, worker_lost, throttled_feed]
 
 
 # ---- build -----------------------------------------------------------------

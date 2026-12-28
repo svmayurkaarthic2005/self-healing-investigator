@@ -1,0 +1,2 @@
+2026-12-23T23:00:00Z INFO run started
+2026-12-23T23:00:40Z ERROR executor lost: the process was terminated for exceeding its container limits

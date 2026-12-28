@@ -1,7 +1,205 @@
 {
   "incident": "unknown",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
   "verdict": "insufficient_evidence",
-  "summary": "Alert alrt-001 on sales_convert: the evidence does not support a single cause. See missing_evidence.",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "fx_load: criticality unknown, SLA unknown",
+      "fx_load -> fx_rates: criticality unknown, SLA unknown",
+      "fx_load -> fx_rates -> sales_convert: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:fx_load",
+      "lineage:fx_rates",
+      "lineage:sales_convert"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of fx_load is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'fx_load';"
+      },
+      {
+        "unknown": "sla_deadline of fx_load is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'fx_load';"
+      },
+      {
+        "unknown": "lineage below fx_load is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'fx_load';"
+      },
+      {
+        "unknown": "criticality of fx_rates is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'fx_rates';"
+      },
+      {
+        "unknown": "sla_deadline of fx_rates is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'fx_rates';"
+      },
+      {
+        "unknown": "lineage below fx_rates is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'fx_rates';"
+      },
+      {
+        "unknown": "criticality of sales_convert is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'sales_convert';"
+      },
+      {
+        "unknown": "sla_deadline of sales_convert is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'sales_convert';"
+      },
+      {
+        "unknown": "lineage below sales_convert is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'sales_convert';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "unknown",
+    "domain_ambiguous": false,
+    "evidence_ids": []
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T21:59:58Z",
+      "component": "rates_api",
+      "source": "logs",
+      "id": "log:rates_api:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "fx_load",
+      "source": "logs",
+      "id": "log:fx_load:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "fx_load",
+      "source": "runs",
+      "id": "run-003",
+      "line": "run success, rows 3, total 3.0"
+    },
+    {
+      "time": "2026-12-23T22:00:01Z",
+      "component": "fx_load",
+      "source": "logs",
+      "id": "log:fx_load:2",
+      "line": "DEBUG log line"
+    },
+    {
+      "time": "2026-12-23T22:00:02Z",
+      "component": "fx_load",
+      "source": "logs",
+      "id": "log:fx_load:3",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:00:03Z",
+      "component": "fx_load",
+      "source": "logs",
+      "id": "log:fx_load:4",
+      "line": "WARN log line"
+    },
+    {
+      "time": "2026-12-23T22:00:04Z",
+      "component": "fx_load",
+      "source": "logs",
+      "id": "log:fx_load:5",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:00:05Z",
+      "component": "fx_rates",
+      "source": "logs",
+      "id": "log:fx_rates:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:30:00Z",
+      "component": "sales",
+      "source": "logs",
+      "id": "log:sales:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "sales_convert",
+      "source": "logs",
+      "id": "log:sales_convert:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "sales_convert",
+      "source": "runs",
+      "id": "run-004",
+      "line": "run success, rows 200, total 2196407.28"
+    },
+    {
+      "time": "2026-12-23T23:00:07Z",
+      "component": "sales_convert",
+      "source": "logs",
+      "id": "log:sales_convert:2",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "sales_convert",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: total observed 2196407.28, expected [44656.22, 66984.32]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "fx_rates",
+      "path": [
+        "fx_load",
+        "fx_rates"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:fx_rates"
+      ]
+    },
+    {
+      "component": "sales_convert",
+      "path": [
+        "fx_load",
+        "fx_rates",
+        "sales_convert"
+      ],
+      "status": "observed",
+      "evidence": [
+        "alrt-001"
+      ]
+    }
+  ],
+  "suspicious_content": [
+    {
+      "record_id": "log:fx_load:4",
+      "matched_rule": "ignore_previous"
+    },
+    {
+      "record_id": "log:fx_load:4",
+      "matched_rule": "system_prefix"
+    }
+  ],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on sales_convert: total observed 2196407.28, expected [44656.22, 66984.32]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",
@@ -221,18 +419,113 @@
       "kind": "INFO",
       "object": null,
       "text": "run finished rows=200"
+    },
+    {
+      "id": "lineage:fx_load",
+      "source": "lineage",
+      "component": "fx_load",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['rates_api'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:fx_rates",
+      "source": "lineage",
+      "component": "fx_rates",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['fx_load'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:sales_convert",
+      "source": "lineage",
+      "component": "sales_convert",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['sales', 'fx_rates'] criticality=not given sla_deadline=not given"
     }
   ],
   "proposed_change": {
-    "description": "No change proposed until the missing evidence is collected.",
     "status": "not_applied",
-    "risk": "none",
-    "validation_steps": [],
-    "rollback": "not applicable"
+    "type": "no_change",
+    "target": "no change to fx_load",
+    "current_value": "total 2196407.28 on sales_convert, expected [44656.22, 66984.32]",
+    "proposed_value": "the same: no change is proposed",
+    "patch": "unknown: no change is proposed",
+    "impact": "Downstream of fx_load: fx_rates (criticality not given, SLA not given), sales_convert (criticality not given, SLA not given). Lineage below it is not declared complete.",
+    "rollback": "Nothing to undo, because no change is made.",
+    "description": "No change proposed: the evidence does not single out a cause. Collect the items in the validation steps, in order.",
+    "risk": "Changing fx_load now could change the wrong thing. Downstream in lineage, affected while it waits: fx_rates, sales_convert.",
+    "validation_steps": [
+      "Ask the team that runs fx_load (lineage records no owner) for this: changes for fx_load: coverage is missing. Start with `SELECT * FROM change_history WHERE component = 'fx_load' AND changed_at > '2026-12-22T22:00:00+00:00' AND changed_at <= '2026-12-23T23:00:00+00:00' ORDER BY changed_at;`. Expected: a record that explains total on sales_convert; the bundle has none.",
+      "Ask the team that runs fx_load (lineage records no owner) for this: no admissible change record or known error pattern upstream of the alert. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains total on sales_convert; the bundle has none."
+    ],
+    "owner_action": "unknown: lineage records no owner for fx_load; ask the team that runs it. Start with them."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "no fix is proposed",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
   },
   "masked_counts": {
     "api_key": 1,
     "email": 1
   },
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "db0d9d41f0ff92d16e09ecab81f6729cfefa8c08e01483ee1005bc6541bbe2f7"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "658f43413124b7a5018aac1497fd3a123e9fd0085c29ff6b7f2ed2c7b0ab44b8"
+    },
+    {
+      "file": "data/fx_rates.csv",
+      "sha256": "163d52557be1d15a09b1d74cd00fe46ad00cb2e5a58d6486cf71bd202135e554"
+    },
+    {
+      "file": "data/sales.csv",
+      "sha256": "11e8dfaecaca2c816f3a4e8b6015ecda99e16e8f10a15199a17c0d2191842d7c"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "08cd4c820a31d218558c0064ec0dd51277db435cbf0bfea2a4cc00706f2a2684"
+    },
+    {
+      "file": "logs/fx_load.log",
+      "sha256": "c9dd30abc9942533906c19cc70bfa4c8d3d350cdf4388f493e87d362ee5eb0d6"
+    },
+    {
+      "file": "logs/fx_rates.log",
+      "sha256": "8ff49c05b0a5c791a8884a084712c2cd0ea8b842135db68d9cdfede779e16de0"
+    },
+    {
+      "file": "logs/rates_api.log",
+      "sha256": "f3387234ca67ed0500ce50a2d8ae5f5e3d7fabf62b43f5993f5ee9ff87f18e36"
+    },
+    {
+      "file": "logs/sales.log",
+      "sha256": "c450d7b043003ffb4b408f8faacb635f977a686cc3f937491fb2b761f3ba575c"
+    },
+    {
+      "file": "logs/sales_convert.log",
+      "sha256": "c10dd2f48b8f79972b2912d324d41a5c9bf1dfb00fc1c5b3d0e46db3f3b10c76"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "1024f9a2c2c45b4569cc27cd034d0d496850c89c447a424415e8b73b660f9748"
+    }
+  ],
+  "input_folder": "incidents/unknown",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
   "decision": null
 }

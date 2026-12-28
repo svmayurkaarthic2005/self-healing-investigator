@@ -1,14 +1,195 @@
 {
   "incident": "schema_change",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
   "verdict": "root_cause_found",
-  "summary": "Verdict: root_cause_found. Confidence: high. The root cause of the incident was found with high confidence. The events_ingest component was identified as the first component involved. The events_ingest component had an error with the object 'user_id' and kind 'schema'.",
-  "summary_source": "model",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "events_ingest: criticality unknown, SLA unknown",
+      "events_ingest -> events_clean: criticality unknown, SLA unknown",
+      "events_ingest -> events_clean -> session_rollup: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:events_ingest",
+      "lineage:events_clean",
+      "lineage:session_rollup"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of events_ingest is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'events_ingest';"
+      },
+      {
+        "unknown": "sla_deadline of events_ingest is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'events_ingest';"
+      },
+      {
+        "unknown": "lineage below events_ingest is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'events_ingest';"
+      },
+      {
+        "unknown": "criticality of events_clean is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'events_clean';"
+      },
+      {
+        "unknown": "sla_deadline of events_clean is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'events_clean';"
+      },
+      {
+        "unknown": "lineage below events_clean is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'events_clean';"
+      },
+      {
+        "unknown": "criticality of session_rollup is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'session_rollup';"
+      },
+      {
+        "unknown": "sla_deadline of session_rollup is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'session_rollup';"
+      },
+      {
+        "unknown": "lineage below session_rollup is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'session_rollup';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "data_contract",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "chg-001",
+      "run-004",
+      "log:session_rollup:2",
+      "replay:good",
+      "replay:bad",
+      "replay:revert:evt-201"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T00:00:00Z",
+      "component": "events_raw",
+      "source": "logs",
+      "id": "log:events_raw:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T00:30:00Z",
+      "component": "events_ingest",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "schema change to user_id"
+    },
+    {
+      "time": "2026-12-23T00:45:00Z",
+      "component": "session_rollup",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "config change to timeout_minutes"
+    },
+    {
+      "time": "2026-12-23T01:00:00Z",
+      "component": "events_ingest",
+      "source": "logs",
+      "id": "log:events_ingest:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T01:00:00Z",
+      "component": "events_ingest",
+      "source": "runs",
+      "id": "run-003",
+      "line": "run success, rows 500, total 500.0"
+    },
+    {
+      "time": "2026-12-23T01:00:05Z",
+      "component": "events_clean",
+      "source": "logs",
+      "id": "log:events_clean:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T01:00:05Z",
+      "component": "events_ingest",
+      "source": "logs",
+      "id": "log:events_ingest:2",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T02:00:00Z",
+      "component": "session_rollup",
+      "source": "logs",
+      "id": "log:session_rollup:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T02:00:00Z",
+      "component": "session_rollup",
+      "source": "runs",
+      "id": "run-004",
+      "line": "run failed (schema)"
+    },
+    {
+      "time": "2026-12-23T02:00:01Z",
+      "component": "session_rollup",
+      "source": "logs",
+      "id": "log:session_rollup:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T02:00:05Z",
+      "component": "session_rollup",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [72.0, 88.0]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "events_clean",
+      "path": [
+        "events_ingest",
+        "events_clean"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:events_clean"
+      ]
+    },
+    {
+      "component": "session_rollup",
+      "path": [
+        "events_ingest",
+        "events_clean",
+        "session_rollup"
+      ],
+      "status": "observed",
+      "evidence": [
+        "alrt-001",
+        "log:session_rollup:2",
+        "run-004"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on session_rollup: rows observed 0, expected [72.0, 88.0]. Most likely cause: change chg-001 on events_ingest (diff of sql/events_ingest_new.sql). Checked: undoing only this change brought the result back to normal and an error record names the changed object. Confidence: high. Nothing has been applied.",
+  "summary_source": "template",
   "summary_evidence": [
-    "log:events_ingest:1",
-    "log:events_ingest:2",
-    "replay:good",
-    "replay:bad",
-    "replay:revert:evt-201"
+    "alrt-001",
+    "run-004"
   ],
   "first_component": "events_ingest",
   "cause_chain": [
@@ -20,7 +201,7 @@
       ]
     },
     {
-      "claim": "events_ingest: Align column names with the customer model",
+      "claim": "events_ingest: author's description: \"Align column names with the customer model\"",
       "evidence": [
         "chg-001",
         "run-004",
@@ -38,7 +219,7 @@
       "change_id": "chg-001",
       "component": "events_ingest",
       "failure_class": null,
-      "description": "Align column names with the customer model",
+      "description": "author's description: \"Align column names with the customer model\"",
       "evidence": [
         "chg-001",
         "run-004",
@@ -47,9 +228,14 @@
         "replay:bad",
         "replay:revert:evt-201"
       ],
+      "shared_words": [],
+      "diff": "--- sql/events_ingest_old.sql\n+++ sql/events_ingest_new.sql\n@@ -1,2 +1,2 @@\n-SELECT event_id, user_id, action\n+SELECT event_id, user_id AS customer_id, action\n FROM events_raw",
       "flags": {
-        "error_names_object": true
+        "error_names_object": true,
+        "explains_error": false,
+        "one_word": false
       },
+      "conflicted": false,
       "replay": "confirmed",
       "confidence": "high"
     },
@@ -59,13 +245,18 @@
       "change_id": "chg-002",
       "component": "session_rollup",
       "failure_class": null,
-      "description": "Raise the job timeout from 10 to 20 minutes",
+      "description": "author's description: \"Raise the job timeout from 10 to 20 minutes\"",
       "evidence": [
         "chg-002"
       ],
+      "shared_words": [],
+      "diff": null,
       "flags": {
-        "error_names_object": false
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
       },
+      "conflicted": false,
       "replay": "not_run",
       "confidence": "insufficient"
     }
@@ -200,7 +391,7 @@
       "event_id": "evt-201",
       "kind": "schema",
       "object": "user_id",
-      "text": "Align column names with the customer model"
+      "text": "author's description: \"Align column names with the customer model\""
     },
     {
       "id": "chg-002",
@@ -210,7 +401,7 @@
       "event_id": "evt-202",
       "kind": "config",
       "object": "timeout_minutes",
-      "text": "Raise the job timeout from 10 to 20 minutes"
+      "text": "author's description: \"Raise the job timeout from 10 to 20 minutes\""
     },
     {
       "id": "log:events_ingest:1",
@@ -311,19 +502,151 @@
       "kind": "confirmed",
       "object": null,
       "text": "reverting only evt-201 gives {\"rows\": 80, \"nulls\": {}, \"total\": 80.0}; expected rows in [72.0, 88.0]"
+    },
+    {
+      "id": "lineage:events_ingest",
+      "source": "lineage",
+      "component": "events_ingest",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['events_raw'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:events_clean",
+      "source": "lineage",
+      "component": "events_clean",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['events_ingest'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:session_rollup",
+      "source": "lineage",
+      "component": "session_rollup",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['events_clean'] criticality=not given sla_deadline=not given"
     }
   ],
   "proposed_change": {
-    "description": "Revert or correct change chg-001 on events_ingest (Align column names with the customer model).",
     "status": "not_applied",
-    "risk": "Reverting may break anything that already relies on the change.",
+    "type": "sql",
+    "description": "Undo change chg-001 on events_ingest: restore the previous SQL in sql/events_ingest_new.sql, as the patch shows (author's description: \"Align column names with the customer model\").",
+    "target": "sql/events_ingest_new.sql (run by events_ingest)",
+    "current_value": "SELECT event_id, user_id AS customer_id, action (in sql/events_ingest_new.sql)",
+    "proposed_value": "SELECT event_id, user_id, action (as in sql/events_ingest_old.sql)",
+    "patch": "NOT APPLIED\n--- sql/events_ingest_new.sql\n+++ sql/events_ingest_old.sql\n@@ -1,2 +1,2 @@\n-SELECT event_id, user_id AS customer_id, action\n+SELECT event_id, user_id, action\n FROM events_raw",
+    "impact": "Downstream of events_ingest: events_clean (criticality not given, SLA not given), session_rollup (criticality not given, SLA not given). Lineage below it is not declared complete.",
+    "owner_action": "unknown: lineage records no owner for events_ingest; ask the team that runs it. Needed only if you cannot change events_ingest yourself.",
+    "risk": "The columns events_ingest writes change back, so anything already reading the new names or types fails. Downstream in lineage: events_clean, session_rollup.",
     "validation_steps": [
-      "Review the diff of chg-001 with its owner.",
-      "Re-run the affected components on a non-production copy.",
-      "Confirm the alert metric is back inside its expected range."
+      "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on events_ingest.",
+      "Before changing anything, run `sql/events_ingest_old.sql` (one SELECT) in place of sql/events_ingest_new.sql on a copy, with $run_date = 2026-12-23, and the steps after it. Expected at session_rollup, as replay got: {\"rows\": 80, \"nulls\": {}, \"total\": 80.0}.",
+      "Read the current state: `SELECT id, time, summary FROM read_json_auto('changes.jsonl') WHERE component = 'events_ingest' ORDER BY time;`. Expected: chg-001 is the change being undone, and nothing newer has replaced its SQL.",
+      "After the fix, run session_rollup and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'session_rollup' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 72.0 and 88.0 (it was 0), and no \"Binder Error: Referenced column \"user_id\" not found in FROM clause!\" error."
     ],
-    "rollback": "Re-apply change chg-001 if the revert does not clear the alert."
+    "rollback": "Re-apply chg-001: put the current version of sql/events_ingest_new.sql back (reverse the patch)."
+  },
+  "measured_impact": {
+    "status": "measured",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "change_id": "chg-001",
+    "component": "session_rollup",
+    "day": "2026-12-23",
+    "current": {
+      "error": {
+        "category": "schema",
+        "column": "user_id",
+        "text": "Binder Error: Referenced column \"user_id\" not found in FROM clause!"
+      }
+    },
+    "reverted": {
+      "rows": 80,
+      "nulls": {},
+      "total": 80.0,
+      "columns": [
+        "user_id",
+        "events"
+      ]
+    },
+    "last_good": {
+      "run_id": "run-002",
+      "rows": 80,
+      "nulls": {},
+      "total": 80.0,
+      "columns": [
+        "user_id",
+        "events"
+      ]
+    },
+    "samples": {},
+    "row_diff": "skipped: the failing run produced no output, so the reverted output is compared with the last good run",
+    "columns_added": [],
+    "columns_removed": [],
+    "columns_renamed": [],
+    "warnings": [],
+    "not_checked": []
   },
   "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "58483a14b6fcbf76dab268d8e379880da43cbca14aca5d5456050e8d7bb80a40"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "cad5bc3d2baa5e2642bad8f66ee3f123bc24fc3137189d3cfc7cf8eff195ed3c"
+    },
+    {
+      "file": "data/events_raw.csv",
+      "sha256": "ca55a23afec15399f2bc5ef0d9bfaf3c14ec5317631a8a1854efa1e4fa559588"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "8f2e740f5e201b6c4dff0e2247b07390618628fc53c63409d6def728ebd5277f"
+    },
+    {
+      "file": "logs/events_clean.log",
+      "sha256": "dd8f2160dbc6228dca50133a9e2b7fdc63726818e4372fb5d6cbd7a3e89e58f1"
+    },
+    {
+      "file": "logs/events_ingest.log",
+      "sha256": "f647106979b148e1b71be4258ef91339fcefade3c4e4cd4132aed8e930ded66c"
+    },
+    {
+      "file": "logs/events_raw.log",
+      "sha256": "194def16f56a2a010ba2c306c4c14563b1456925011cfc048f6bb134d5ee3a77"
+    },
+    {
+      "file": "logs/session_rollup.log",
+      "sha256": "fecb0a331c387febd4913a8d4f2cf487b24ccfcc4990b1b8f228bf9416e8a1f7"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "0137170684a664eb4d4fa146a67d5cac65761d9a68e07d29be9d7c2b8fd79af6"
+    },
+    {
+      "file": "sql/events_ingest_new.sql",
+      "sha256": "27925eaeaded6666ab50ac6e209b578c9cd4a9ad7dae9f80912e18043d409e2b"
+    },
+    {
+      "file": "sql/events_ingest_old.sql",
+      "sha256": "4bfcb0dccabaae1f4b337f65817fe20fdc58a7cadca7cefeb7fefb55d38fcdba"
+    },
+    {
+      "file": "sql/session_rollup.sql",
+      "sha256": "51779ffb66c926029328fdfb0b6e151cd2c3e2be625d823dcb388181f3fa8352"
+    }
+  ],
+  "input_folder": "incidents/schema_change",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
   "decision": null
 }

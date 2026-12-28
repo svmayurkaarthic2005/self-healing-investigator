@@ -1,0 +1,49 @@
+{
+  "components": [
+    {
+      "id": "parcel_scans",
+      "type": "table",
+      "depends_on": [],
+      "criticality": "critical",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "load_parcels",
+      "type": "job",
+      "depends_on": [
+        "parcel_scans"
+      ],
+      "criticality": "critical",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "parcels",
+      "type": "table",
+      "depends_on": [
+        "load_parcels"
+      ],
+      "criticality": "critical",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    }
+  ],
+  "coverage": {
+    "parcel_scans": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "load_parcels": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "parcels": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  }
+}

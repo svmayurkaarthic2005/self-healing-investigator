@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T14:00:00Z", "component": "archive_uploads", "kind": "permission", "summary": "Narrow what the pipeline account may do on the parcel archive", "object": "roles/storage.objectAdmin", "old_file": null, "new_file": null, "event_id": "evt-1301"}
+{"id": "chg-002", "time": "2026-12-23T16:30:00Z", "component": "archive_uploads", "kind": "config", "summary": "Update the job owner label", "object": "owner", "old_file": null, "new_file": null, "event_id": "evt-1302"}

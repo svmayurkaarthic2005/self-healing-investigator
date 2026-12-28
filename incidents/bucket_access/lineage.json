@@ -1,0 +1,49 @@
+{
+  "components": [
+    {
+      "id": "uploads",
+      "type": "table",
+      "depends_on": [],
+      "criticality": "normal",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "archive_uploads",
+      "type": "job",
+      "depends_on": [
+        "uploads"
+      ],
+      "criticality": "normal",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "archive_index",
+      "type": "table",
+      "depends_on": [
+        "archive_uploads"
+      ],
+      "criticality": "normal",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    }
+  ],
+  "coverage": {
+    "uploads": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "archive_uploads": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "archive_index": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  }
+}

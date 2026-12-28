@@ -1,0 +1,376 @@
+{
+  "incident": "perm_denied",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "export_ledger: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:export_ledger"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of export_ledger is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'export_ledger';"
+      },
+      {
+        "unknown": "sla_deadline of export_ledger is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'export_ledger';"
+      },
+      {
+        "unknown": "lineage below export_ledger is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'export_ledger';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "connectivity_permission",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "chg-001",
+      "run-002",
+      "log:export_ledger:3"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T15:00:00Z",
+      "component": "export_ledger",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "permission change to roles/storage.objectCreator"
+    },
+    {
+      "time": "2026-12-23T16:00:00Z",
+      "component": "export_ledger",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "config change to schedule_label"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "ledger",
+      "source": "logs",
+      "id": "log:ledger:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "export_ledger",
+      "source": "logs",
+      "id": "log:export_ledger:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "export_ledger",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (permission)"
+    },
+    {
+      "time": "2026-12-23T23:00:01Z",
+      "component": "export_ledger",
+      "source": "logs",
+      "id": "log:export_ledger:2",
+      "line": "DEBUG log line"
+    },
+    {
+      "time": "2026-12-23T23:00:04Z",
+      "component": "export_ledger",
+      "source": "logs",
+      "id": "log:export_ledger:3",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "export_ledger",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [270.0, 330.0]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on export_ledger: rows observed 0, expected [270.0, 330.0]. Most likely cause: change chg-001 on export_ledger. Checked: the failed run's error shares words with the change (object, storage). Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "export_ledger",
+  "cause_chain": [
+    {
+      "claim": "rows on export_ledger was 0, expected [270.0, 330.0]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "export_ledger: author's description: \"Remove the storage writer role from the export service account\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:export_ledger:3"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-601",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "export_ledger",
+      "failure_class": "connectivity_permission",
+      "description": "author's description: \"Remove the storage writer role from the export service account\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:export_ledger:3"
+      ],
+      "shared_words": [
+        "object",
+        "storage"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": true,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "medium"
+    },
+    {
+      "id": "evt-602",
+      "type": "change",
+      "change_id": "chg-002",
+      "component": "export_ledger",
+      "failure_class": null,
+      "description": "author's description: \"Rename the job's schedule label\"",
+      "evidence": [
+        "chg-002"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "no run error names what evt-601 changed; the link rests on shared words",
+    "replay of evt-601 was not run: no candidate changes SQL held in the bundle"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-601",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "medium",
+      "new_top_candidate": "connectivity_permission:export_ledger"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "export_ledger": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "ledger": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "export_ledger",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "export_ledger failed: rows observed 0, expected [270.0, 330.0]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "export_ledger",
+      "time": "2026-12-23T15:00:00Z",
+      "event_id": "evt-601",
+      "kind": "permission",
+      "object": "roles/storage.objectCreator",
+      "text": "author's description: \"Remove the storage writer role from the export service account\""
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "export_ledger",
+      "time": "2026-12-23T16:00:00Z",
+      "event_id": "evt-602",
+      "kind": "config",
+      "object": "schedule_label",
+      "text": "author's description: \"Rename the job's schedule label\""
+    },
+    {
+      "id": "log:ledger:1",
+      "source": "logs",
+      "component": "ledger",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:export_ledger:1",
+      "source": "logs",
+      "component": "export_ledger",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "export_ledger",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=permission: 403 Forbidden: permission storage.objects.create denied for the export service account"
+    },
+    {
+      "id": "log:export_ledger:2",
+      "source": "logs",
+      "component": "export_ledger",
+      "time": "2026-12-23T23:00:01Z",
+      "event_id": null,
+      "kind": "DEBUG",
+      "object": null,
+      "text": "reading postgres://exporter:[MASKED:password]@db.internal/ledger"
+    },
+    {
+      "id": "log:export_ledger:3",
+      "source": "logs",
+      "component": "export_ledger",
+      "time": "2026-12-23T23:00:04Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "403 Forbidden: permission storage.objects.create denied for the export service account"
+    },
+    {
+      "id": "lineage:export_ledger",
+      "source": "lineage",
+      "component": "export_ledger",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['ledger'] criticality=not given sla_deadline=not given"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "permission",
+    "description": "Undo change chg-001 on export_ledger: grant roles/storage.objectCreator to the export service account again (author's description: \"Remove the storage writer role from the export service account\").",
+    "target": "roles/storage.objectCreator on export_ledger; the bundle holds no copy of it; principal: the export service account",
+    "current_value": "the export service account does not have roles/storage.objectCreator (author's description: \"Remove the storage writer role from the export service account\")",
+    "proposed_value": "roles/storage.objectCreator granted to the export service account again",
+    "patch": "unknown: the bundle holds no before and after file for chg-001",
+    "impact": "No component in lineage depends on export_ledger. Lineage below it is not declared complete.",
+    "owner_action": "unknown: lineage records no owner for export_ledger; ask the team that runs it. Needed only if you cannot change export_ledger yourself.",
+    "risk": "Restoring the role roles/storage.objectCreator grants access again to the export service account: everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: nothing.",
+    "validation_steps": [
+      "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on export_ledger.",
+      "Read the current state: `SELECT member, role FROM role_bindings WHERE role = 'roles/storage.objectCreator';` (use your platform's table if it differs; the bundle holds no live state). Expected: the export service account is absent before the fix and listed after it.",
+      "After the fix, run export_ledger and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'export_ledger' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 270.0 and 330.0 (it was 0), and no \"403 Forbidden: permission storage.objects.create denied for the export service account\" error."
+    ],
+    "rollback": "Remove roles/storage.objectCreator from the export service account again."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "the fix is not a SQL revert",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {
+    "password": 1
+  },
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "f8e76befd60da612e0c3c18e0f4b24cebb2d12927785bd095a21e1e75d5324e2"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "230ce22db4c4dfab40453c86525d1a5a96fe39f027d1abde5fa775132db407e6"
+    },
+    {
+      "file": "data/ledger.csv",
+      "sha256": "868f4edbcfa6b21141af7869c613cc7f2fb27c921cdc945651a175cd96bb699b"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "a7e133a00838e26d9f36c920592e46f9172ff90ff50799e8f6ae36cdbdb74d39"
+    },
+    {
+      "file": "logs/export_ledger.log",
+      "sha256": "466fa669530e46e10f5be7cebb186db93312273d073a06d1d1a658eeb381b076"
+    },
+    {
+      "file": "logs/ledger.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "bb0052d6b792da876402a901198b130d5ee16c616cb1df7f60db0e9092791449"
+    },
+    {
+      "file": "sql/export_ledger.sql",
+      "sha256": "cf6dffa0a3c40ee0b541c601e5482aaa73bc4f511b3615eba391cfaa1f157a59"
+    }
+  ],
+  "input_folder": "incidents/perm_denied",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

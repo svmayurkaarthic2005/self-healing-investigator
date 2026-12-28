@@ -1,0 +1,343 @@
+{
+  "incident": "throttled_feed",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "SEV3",
+    "highest": "SEV3",
+    "reasons": [
+      "pull_carrier_events: criticality normal, SLA breached",
+      "pull_carrier_events -> carrier_status: criticality normal, SLA breached"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:pull_carrier_events",
+      "lineage:carrier_status"
+    ],
+    "missing": []
+  },
+  "failure_domain": {
+    "domain": "unknown",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "run-002",
+      "log:pull_carrier_events:2"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T16:30:00Z",
+      "component": "pull_carrier_events",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "config change to description"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "carrier_events",
+      "source": "logs",
+      "id": "log:carrier_events:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "pull_carrier_events",
+      "source": "logs",
+      "id": "log:pull_carrier_events:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "pull_carrier_events",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (other)"
+    },
+    {
+      "time": "2026-12-23T23:00:40Z",
+      "component": "pull_carrier_events",
+      "source": "logs",
+      "id": "log:pull_carrier_events:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "pull_carrier_events",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [258.3, 315.7]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "carrier_status",
+      "path": [
+        "pull_carrier_events",
+        "carrier_status"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:carrier_status"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on pull_carrier_events: rows observed 0, expected [258.3, 315.7]. Most likely cause: generic errors on pull_carrier_events; none of the changes since the last good run could be linked (chg-001). Checked: the failed run and a log both show the error. Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "pull_carrier_events",
+  "cause_chain": [
+    {
+      "claim": "rows on pull_carrier_events was 0, expected [258.3, 315.7]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "pull_carrier_events: generic errors; none of the changes since the last good run could be linked (chg-001)",
+      "evidence": [
+        "run-002",
+        "log:pull_carrier_events:2",
+        "chg-001"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "generic:pull_carrier_events",
+      "type": "playbook",
+      "change_id": null,
+      "component": "pull_carrier_events",
+      "failure_class": "generic",
+      "description": "generic errors; none of the changes since the last good run could be linked (chg-001)",
+      "change_note": "none of the changes since the last good run could be linked (chg-001)",
+      "unlinked_changes": [
+        "chg-001"
+      ],
+      "evidence": [
+        "run-002",
+        "log:pull_carrier_events:2"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "beside_one_word": false,
+        "beside_limit": [],
+        "direct_error": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "medium"
+    },
+    {
+      "id": "evt-1501",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "pull_carrier_events",
+      "failure_class": null,
+      "description": "author's description: \"Update the job description\"",
+      "evidence": [
+        "chg-001"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "no run error names what generic:pull_carrier_events changed",
+    "replay of generic:pull_carrier_events was not run: no candidate changes SQL held in the bundle"
+  ],
+  "what_would_change_the_answer": [],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "pull_carrier_events": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "carrier_events": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "pull_carrier_events",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "pull_carrier_events failed: rows observed 0, expected [258.3, 315.7]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "pull_carrier_events",
+      "time": "2026-12-23T16:30:00Z",
+      "event_id": "evt-1501",
+      "kind": "config",
+      "object": "description",
+      "text": "author's description: \"Update the job description\""
+    },
+    {
+      "id": "log:carrier_events:1",
+      "source": "logs",
+      "component": "carrier_events",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:pull_carrier_events:1",
+      "source": "logs",
+      "component": "pull_carrier_events",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "pull_carrier_events",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=other: carrier API is throttling us: the request budget for this minute is used up"
+    },
+    {
+      "id": "log:pull_carrier_events:2",
+      "source": "logs",
+      "component": "pull_carrier_events",
+      "time": "2026-12-23T23:00:40Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "carrier API is throttling us: the request budget for this minute is used up"
+    },
+    {
+      "id": "lineage:pull_carrier_events",
+      "source": "lineage",
+      "component": "pull_carrier_events",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['carrier_events'] criticality=normal sla_deadline=2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "lineage:carrier_status",
+      "source": "lineage",
+      "component": "carrier_status",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['pull_carrier_events'] criticality=normal sla_deadline=2026-12-23T23:00:00Z"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "escalate",
+    "description": "Investigate the generic errors on pull_carrier_events; none of the changes since the last good run could be linked (chg-001), so there is nothing to revert. Check its configuration and the inputs it reads. Take it to the team that runs pull_carrier_events.",
+    "target": "pull_carrier_events (no file or setting is named by the errors)",
+    "current_value": "\"carrier API is throttling us: the request budget for this minute is used up\" (log:pull_carrier_events:2, 2026-12-23T23:00:40Z)",
+    "proposed_value": "unknown: the errors give no retry time; do not change pull_carrier_events until someone has checked its configuration and the inputs it reads",
+    "patch": "unknown: no change is linked to these errors, so there are no files to compare",
+    "impact": "Downstream of pull_carrier_events: carrier_status (criticality normal, SLA 2026-12-23T23:00:00Z).",
+    "owner_action": "unknown: lineage records no owner for pull_carrier_events; ask the team that runs it.",
+    "risk": "Nothing is changed. Until this clears, pull_carrier_events has no new output. Downstream in lineage: carrier_status.",
+    "validation_steps": [
+      "Read the failed run: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'pull_carrier_events' AND status = 'failed';` Expected: the error quoted as the current value.",
+      "Review chg-001 with its author; nothing links them to the error, which does not clear them: `SELECT id, time, summary FROM read_json_auto('changes.jsonl') WHERE component = 'pull_carrier_events';` Expected: these records, none of which explains the error.",
+      "It has cleared when a later run of pull_carrier_events is clean: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'pull_carrier_events' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 258.3 and 315.7 (it was 0), and no generic error in that run or its log."
+    ],
+    "rollback": "Nothing to undo, because this proposal changes nothing. If you change pull_carrier_events while investigating, record the old value before you do."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "the fix is not a SQL revert",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "dba4702f00cc9ad2c506d638cfb88108b1f642ad6e90b44344a7c851b971d59a"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "1bc4d6ba5dea04090b7f465a216b222112c1737eb801aeb810a46704952ba20b"
+    },
+    {
+      "file": "data/carrier_events.csv",
+      "sha256": "ec53f61addbe4186beb8f19fcedb96d5b49c418e92f48ca5aac0ac9ff4d38556"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "ac3288761410646ad743fc6a80aee2f42e22ae5974680f33c7a12bb6a5b46990"
+    },
+    {
+      "file": "logs/carrier_events.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "logs/pull_carrier_events.log",
+      "sha256": "9c8d1e3da543c2742b30f21e80df4fe0036c86e46bf1bc4ea153889216fc69c1"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "9af68c39f1d91eff466163b80d48e05f76cae4ff0d37e36c51595f224458736c"
+    },
+    {
+      "file": "sql/pull_carrier_events.sql",
+      "sha256": "ece8b11ea7cddce05972906fa0a33319301d4b7c6a3e5e175d255e35e4d6bbae"
+    }
+  ],
+  "input_folder": "incidents/throttled_feed",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T15:00:00Z", "component": "load_parcels", "kind": "config", "summary": "Cut the load task's time limit from 60 to 5 minutes", "object": "task_time_limit_minutes", "old_file": null, "new_file": null, "event_id": "evt-1101"}
+{"id": "chg-002", "time": "2026-12-23T16:30:00Z", "component": "load_parcels", "kind": "config", "summary": "Update the job owner label", "object": "owner", "old_file": null, "new_file": null, "event_id": "evt-1102"}

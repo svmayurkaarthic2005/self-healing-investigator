@@ -1,0 +1,385 @@
+{
+  "incident": "worker_lost",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "insufficient_evidence",
+  "severity": {
+    "lowest": "SEV2",
+    "highest": "SEV2",
+    "reasons": [
+      "aggregate_telemetry: criticality high, SLA breached",
+      "aggregate_telemetry -> telemetry_daily: criticality high, SLA breached"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:aggregate_telemetry",
+      "lineage:telemetry_daily"
+    ],
+    "missing": []
+  },
+  "failure_domain": {
+    "domain": "unknown",
+    "domain_ambiguous": false,
+    "evidence_ids": []
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T13:00:00Z",
+      "component": "aggregate_telemetry",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "config change to executor_size"
+    },
+    {
+      "time": "2026-12-23T16:30:00Z",
+      "component": "aggregate_telemetry",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "config change to alert_channel"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "telemetry",
+      "source": "logs",
+      "id": "log:telemetry:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "aggregate_telemetry",
+      "source": "logs",
+      "id": "log:aggregate_telemetry:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "aggregate_telemetry",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (other)"
+    },
+    {
+      "time": "2026-12-23T23:00:40Z",
+      "component": "aggregate_telemetry",
+      "source": "logs",
+      "id": "log:aggregate_telemetry:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "aggregate_telemetry",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [278.1, 339.9]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "telemetry_daily",
+      "path": [
+        "aggregate_telemetry",
+        "telemetry_daily"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:telemetry_daily"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on aggregate_telemetry: rows observed 0, expected [278.1, 339.9]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "aggregate_telemetry",
+  "cause_chain": [
+    {
+      "claim": "rows on aggregate_telemetry was 0, expected [278.1, 339.9]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-1401",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "aggregate_telemetry",
+      "failure_class": null,
+      "description": "author's description: \"Move the executors from the large size to the small one\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:aggregate_telemetry:2"
+      ],
+      "shared_words": [
+        "executor"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    },
+    {
+      "id": "evt-1402",
+      "type": "change",
+      "change_id": "chg-002",
+      "component": "aggregate_telemetry",
+      "failure_class": null,
+      "description": "author's description: \"Move job alerts to the new channel\"",
+      "evidence": [
+        "chg-002"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    },
+    {
+      "id": "generic:aggregate_telemetry",
+      "type": "playbook",
+      "change_id": null,
+      "component": "aggregate_telemetry",
+      "failure_class": "generic",
+      "description": "generic errors; none of the changes since the last good run could be linked (chg-001, chg-002)",
+      "change_note": "none of the changes since the last good run could be linked (chg-001, chg-002)",
+      "unlinked_changes": [
+        "chg-001",
+        "chg-002"
+      ],
+      "evidence": [
+        "run-002",
+        "log:aggregate_telemetry:2"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "beside_one_word": true,
+        "beside_limit": [],
+        "direct_error": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "insufficient",
+  "missing_evidence": [
+    "no run error names what evt-1401 changed",
+    "replay of evt-1401 was not run: no candidate changes SQL held in the bundle",
+    "something that confirms or rules out chg-001: it shares only one word (executor) with the failed run's error"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-1401",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "medium",
+      "new_top_candidate": "generic:aggregate_telemetry"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "aggregate_telemetry": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "telemetry": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "aggregate_telemetry",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "aggregate_telemetry failed: rows observed 0, expected [278.1, 339.9]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "aggregate_telemetry",
+      "time": "2026-12-23T13:00:00Z",
+      "event_id": "evt-1401",
+      "kind": "config",
+      "object": "executor_size",
+      "text": "author's description: \"Move the executors from the large size to the small one\""
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "aggregate_telemetry",
+      "time": "2026-12-23T16:30:00Z",
+      "event_id": "evt-1402",
+      "kind": "config",
+      "object": "alert_channel",
+      "text": "author's description: \"Move job alerts to the new channel\""
+    },
+    {
+      "id": "log:telemetry:1",
+      "source": "logs",
+      "component": "telemetry",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:aggregate_telemetry:1",
+      "source": "logs",
+      "component": "aggregate_telemetry",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "aggregate_telemetry",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=other: executor lost: the process was terminated for exceeding its container limits"
+    },
+    {
+      "id": "log:aggregate_telemetry:2",
+      "source": "logs",
+      "component": "aggregate_telemetry",
+      "time": "2026-12-23T23:00:40Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "executor lost: the process was terminated for exceeding its container limits"
+    },
+    {
+      "id": "lineage:aggregate_telemetry",
+      "source": "lineage",
+      "component": "aggregate_telemetry",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['telemetry'] criticality=high sla_deadline=2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "lineage:telemetry_daily",
+      "source": "lineage",
+      "component": "telemetry_daily",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['aggregate_telemetry'] criticality=high sla_deadline=2026-12-23T23:00:00Z"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "no_change",
+    "target": "no change to aggregate_telemetry",
+    "current_value": "rows 0 on aggregate_telemetry, expected [278.1, 339.9]",
+    "proposed_value": "the same: no change is proposed",
+    "patch": "unknown: no change is proposed",
+    "impact": "Downstream of aggregate_telemetry: telemetry_daily (criticality high, SLA 2026-12-23T23:00:00Z).",
+    "rollback": "Nothing to undo, because no change is made.",
+    "description": "No change proposed: the evidence does not single out a cause. Collect the items in the validation steps, in order.",
+    "risk": "Changing aggregate_telemetry now could change the wrong thing. Downstream in lineage, affected while it waits: telemetry_daily.",
+    "validation_steps": [
+      "Ask the team that runs aggregate_telemetry (lineage records no owner) for this: no run error names what evt-1401 changed. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on aggregate_telemetry; the bundle has none.",
+      "Ask the team that runs aggregate_telemetry (lineage records no owner) for this: replay of evt-1401 was not run: no candidate changes SQL held in the bundle. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on aggregate_telemetry; the bundle has none.",
+      "Ask the team that runs aggregate_telemetry (lineage records no owner) for this: something that confirms or rules out chg-001: it shares only one word (executor) with the failed run's error. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on aggregate_telemetry; the bundle has none."
+    ],
+    "owner_action": "unknown: lineage records no owner for aggregate_telemetry; ask the team that runs it. Start with them."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "no fix is proposed",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "438b75c73c1563724da81734bbdf5a42ed37c284546a713a7335a701a30d7829"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "e8f0637e3b43632cf8525e1c492f79308ee080045fa76f299e5dfe7c6d72194a"
+    },
+    {
+      "file": "data/telemetry.csv",
+      "sha256": "80967b76fa4c37b229354d1e27a9920da0470725a9218b43e725612c918f0755"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "7ef28b303c02e8cc40645ba978e308c1db26c83b0e6e681e8599e666a680314c"
+    },
+    {
+      "file": "logs/aggregate_telemetry.log",
+      "sha256": "c2624981e0bd5b9e6e0c337bbbc399143b6d61fb0541e2a14e8a98af5e40fbab"
+    },
+    {
+      "file": "logs/telemetry.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "4b3cfc44563b82a954479a30a07dcae30de6005a294312d19c12b1db16bd2c19"
+    },
+    {
+      "file": "sql/aggregate_telemetry.sql",
+      "sha256": "c935acf3aa38be611bc9bd8806eab9d706e3a6815719bc13b8f5d876bbb9737c"
+    }
+  ],
+  "input_folder": "incidents/worker_lost",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

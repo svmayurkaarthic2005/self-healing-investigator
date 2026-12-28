@@ -90,11 +90,12 @@ def timeline(bundle, alerts, admissible):
     return timed, untimed
 
 
-def impact(bundle, alerts):
-    """(entries, records): what sits below the investigated component, and whether anything was seen there."""
+def impact(bundle, alerts, start=None):
+    """(entries, records): what sits below the component named as cause (the alert's if none is), and whether
+    anything was seen there."""
     root = alerts[0]
     entries, records = [], []
-    for name, path in downstream(root["component"], bundle["components"]).items():
+    for name, path in downstream(start or root["component"], bundle["components"]).items():
         seen = [a["id"] for a in alerts if a["component"] == name]
         for source in ("logs", "runs"):
             for item in bundle[source]:

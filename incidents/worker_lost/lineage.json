@@ -1,0 +1,49 @@
+{
+  "components": [
+    {
+      "id": "telemetry",
+      "type": "table",
+      "depends_on": [],
+      "criticality": "high",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "aggregate_telemetry",
+      "type": "job",
+      "depends_on": [
+        "telemetry"
+      ],
+      "criticality": "high",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "telemetry_daily",
+      "type": "table",
+      "depends_on": [
+        "aggregate_telemetry"
+      ],
+      "criticality": "high",
+      "sla_deadline": "2026-12-23T23:00:00Z"
+    }
+  ],
+  "coverage": {
+    "telemetry": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "aggregate_telemetry": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "telemetry_daily": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  }
+}

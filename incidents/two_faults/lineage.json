@@ -1,0 +1,92 @@
+{
+  "components": [
+    {
+      "id": "journal",
+      "type": "table",
+      "depends_on": [],
+      "criticality": "critical",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "post_ledger",
+      "type": "job",
+      "depends_on": [
+        "journal"
+      ],
+      "criticality": "critical",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "trial_balance",
+      "type": "table",
+      "depends_on": [
+        "post_ledger"
+      ],
+      "criticality": "critical",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "web_hits",
+      "type": "table",
+      "depends_on": [],
+      "criticality": "non_production",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "count_visits",
+      "type": "job",
+      "depends_on": [
+        "web_hits"
+      ],
+      "criticality": "non_production",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "visit_dashboard",
+      "type": "table",
+      "depends_on": [
+        "count_visits"
+      ],
+      "criticality": "non_production",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    }
+  ],
+  "coverage": {
+    "journal": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "post_ledger": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "trial_balance": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "web_hits": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "count_visits": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "visit_dashboard": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "alrt-001",
+  "time": "2026-12-23T23:05:00Z",
+  "component": "aggregate_telemetry",
+  "signal": "job_failed",
+  "metric": "rows",
+  "observed": 0,
+  "expected_range": [
+    278.1,
+    339.9
+  ],
+  "message": "aggregate_telemetry failed"
+}

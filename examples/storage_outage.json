@@ -1,0 +1,343 @@
+{
+  "incident": "storage_outage",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "SEV3",
+    "highest": "SEV3",
+    "reasons": [
+      "export_invoices: criticality high, SLA not passed at alert time",
+      "export_invoices -> invoice_files: criticality high, SLA not passed at alert time"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:export_invoices",
+      "lineage:invoice_files"
+    ],
+    "missing": []
+  },
+  "failure_domain": {
+    "domain": "cloud_degradation",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "run-002",
+      "log:export_invoices:2"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T16:30:00Z",
+      "component": "export_invoices",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "config change to schedule_label"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "invoices",
+      "source": "logs",
+      "id": "log:invoices:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "export_invoices",
+      "source": "logs",
+      "id": "log:export_invoices:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "export_invoices",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (service)"
+    },
+    {
+      "time": "2026-12-23T23:00:40Z",
+      "component": "export_invoices",
+      "source": "logs",
+      "id": "log:export_invoices:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "export_invoices",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [261.0, 319.0]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "invoice_files",
+      "path": [
+        "export_invoices",
+        "invoice_files"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:invoice_files"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on export_invoices: rows observed 0, expected [261.0, 319.0]. Most likely cause: cloud_degradation errors on export_invoices; none of the changes since the last good run could be linked (chg-001). Checked: the failed run and a log both show the error. Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "export_invoices",
+  "cause_chain": [
+    {
+      "claim": "rows on export_invoices was 0, expected [261.0, 319.0]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "export_invoices: cloud_degradation errors; none of the changes since the last good run could be linked (chg-001)",
+      "evidence": [
+        "run-002",
+        "log:export_invoices:2",
+        "chg-001"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cloud_degradation:export_invoices",
+      "type": "playbook",
+      "change_id": null,
+      "component": "export_invoices",
+      "failure_class": "cloud_degradation",
+      "description": "cloud_degradation errors; none of the changes since the last good run could be linked (chg-001)",
+      "change_note": "none of the changes since the last good run could be linked (chg-001)",
+      "unlinked_changes": [
+        "chg-001"
+      ],
+      "evidence": [
+        "run-002",
+        "log:export_invoices:2"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "beside_one_word": false,
+        "beside_limit": [],
+        "direct_error": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "medium"
+    },
+    {
+      "id": "evt-1201",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "export_invoices",
+      "failure_class": null,
+      "description": "author's description: \"Rename the job's schedule label\"",
+      "evidence": [
+        "chg-001"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "no run error names what cloud_degradation:export_invoices changed",
+    "replay of cloud_degradation:export_invoices was not run: no candidate changes SQL held in the bundle"
+  ],
+  "what_would_change_the_answer": [],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "export_invoices": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "invoices": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "export_invoices",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "export_invoices failed: rows observed 0, expected [261.0, 319.0]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "export_invoices",
+      "time": "2026-12-23T16:30:00Z",
+      "event_id": "evt-1201",
+      "kind": "config",
+      "object": "schedule_label",
+      "text": "author's description: \"Rename the job's schedule label\""
+    },
+    {
+      "id": "log:invoices:1",
+      "source": "logs",
+      "component": "invoices",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:export_invoices:1",
+      "source": "logs",
+      "component": "export_invoices",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "export_invoices",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=service: 503 Service Unavailable: backend error from object storage, please retry"
+    },
+    {
+      "id": "log:export_invoices:2",
+      "source": "logs",
+      "component": "export_invoices",
+      "time": "2026-12-23T23:00:40Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "503 Service Unavailable: backend error from object storage, please retry"
+    },
+    {
+      "id": "lineage:export_invoices",
+      "source": "lineage",
+      "component": "export_invoices",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['invoices'] criticality=high sla_deadline=2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "lineage:invoice_files",
+      "source": "lineage",
+      "component": "invoice_files",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['export_invoices'] criticality=high sla_deadline=2026-12-24T06:00:00Z"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "wait",
+    "description": "Investigate the cloud_degradation errors on export_invoices; none of the changes since the last good run could be linked (chg-001), so there is nothing to revert. Check the provider's status for the service it calls. Take it to the team that runs export_invoices.",
+    "target": "export_invoices (no file or setting is named by the errors)",
+    "current_value": "\"503 Service Unavailable: backend error from object storage, please retry\" (log:export_invoices:2, 2026-12-23T23:00:40Z)",
+    "proposed_value": "unknown: the errors give no retry time; do not change export_invoices until someone has checked the provider's status for the service it calls",
+    "patch": "unknown: no change is linked to these errors, so there are no files to compare",
+    "impact": "Downstream of export_invoices: invoice_files (criticality high, SLA 2026-12-24T06:00:00Z).",
+    "owner_action": "unknown: lineage records no owner for export_invoices; ask the team that runs it.",
+    "risk": "Nothing is changed. Until this clears, export_invoices has no new output. Downstream in lineage: invoice_files.",
+    "validation_steps": [
+      "Read the failed run: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'export_invoices' AND status = 'failed';` Expected: the error quoted as the current value.",
+      "Review chg-001 with its author; nothing links them to the error, which does not clear them: `SELECT id, time, summary FROM read_json_auto('changes.jsonl') WHERE component = 'export_invoices';` Expected: these records, none of which explains the error.",
+      "It has cleared when a later run of export_invoices is clean: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'export_invoices' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 261.0 and 319.0 (it was 0), and no cloud_degradation error in that run or its log."
+    ],
+    "rollback": "Nothing to undo, because this proposal changes nothing. If you change export_invoices while investigating, record the old value before you do."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "the fix is not a SQL revert",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "cfc34f58d00ac1520219ef3da28c27027b814d5d9d5f0cdfc270d96d8a58a10a"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "0412ddc9d406f7758f1a38223c15dd4d90a674a1a07f6b841a618256d0d9d9b1"
+    },
+    {
+      "file": "data/invoices.csv",
+      "sha256": "6888ef54e2a4307c45210c1db73ae5ab8d9ef9f20a4882693c1a032b7b03d06f"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "6e16c4736a5fdbd69f2168a597e3ceb60043d5ea0c769c7f77d839cad45b09fc"
+    },
+    {
+      "file": "logs/export_invoices.log",
+      "sha256": "220e5890c6f7ba32ac39f967660ea40e31b894d04f6f6c9bc47fb3d3cdda4bdc"
+    },
+    {
+      "file": "logs/invoices.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "8efdbd4daa18c4c709530046392dc2075937780b172e49ef9f5a93c60e6b8ec9"
+    },
+    {
+      "file": "sql/export_invoices.sql",
+      "sha256": "af79c6dc920ca7b73cb8eb5e4d3cf6a5ae6cd83e728b11691248a4e7955e3b3e"
+    }
+  ],
+  "input_folder": "incidents/storage_outage",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

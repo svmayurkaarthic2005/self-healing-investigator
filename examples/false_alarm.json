@@ -1,7 +1,95 @@
 {
   "incident": "false_alarm",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
   "verdict": "false_alarm",
-  "summary": "Alert alrt-001 on daily_signups is a false alarm: the observed value is within the spread of earlier runs on the same weekday.",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "daily_signups: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:daily_signups"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of daily_signups is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'daily_signups';"
+      },
+      {
+        "unknown": "sla_deadline of daily_signups is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'daily_signups';"
+      },
+      {
+        "unknown": "lineage below daily_signups is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'daily_signups';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "unknown",
+    "domain_ambiguous": false,
+    "evidence_ids": []
+  },
+  "timeline": [
+    {
+      "time": "2026-12-19T23:00:00Z",
+      "component": "daily_signups",
+      "source": "runs",
+      "id": "run-027",
+      "line": "run success, rows 10, total 10.0"
+    },
+    {
+      "time": "2026-12-20T22:00:00Z",
+      "component": "signups",
+      "source": "logs",
+      "id": "log:signups:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-20T23:00:00Z",
+      "component": "daily_signups",
+      "source": "logs",
+      "id": "log:daily_signups:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-20T23:00:00Z",
+      "component": "daily_signups",
+      "source": "runs",
+      "id": "run-028",
+      "line": "run success, rows 9, total 9.0"
+    },
+    {
+      "time": "2026-12-20T23:00:03Z",
+      "component": "daily_signups",
+      "source": "logs",
+      "id": "log:daily_signups:2",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-20T23:05:00Z",
+      "component": "daily_signups",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 9, expected [27.05, 33.06]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on daily_signups: rows observed 9, expected [27.05, 33.06]. This is a false alarm: the observed value is within the spread of earlier runs on the same weekday. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",
@@ -138,15 +226,73 @@
       "kind": "success",
       "object": null,
       "text": "status=success rows=11 total=11.0 nulls={}"
+    },
+    {
+      "id": "lineage:daily_signups",
+      "source": "lineage",
+      "component": "daily_signups",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['signups'] criticality=not given sla_deadline=not given"
     }
   ],
   "proposed_change": {
-    "description": "No change: the signal is a false alarm.",
     "status": "not_applied",
-    "risk": "none",
-    "validation_steps": [],
-    "rollback": "not applicable"
+    "type": "no_change",
+    "target": "no change to daily_signups",
+    "current_value": "rows 9 on daily_signups, expected [27.05, 33.06]",
+    "proposed_value": "the same: no change is proposed",
+    "patch": "unknown: no change is proposed",
+    "impact": "No component in lineage depends on daily_signups. Lineage below it is not declared complete.",
+    "rollback": "Nothing to undo, because no change is made.",
+    "description": "No change: the signal is a false alarm; the observed value is within the spread of earlier runs on the same weekday.",
+    "risk": "If this is wrong, a real fault in daily_signups stays unfixed. Downstream in lineage: nothing.",
+    "validation_steps": [
+      "Compare with the same weekday: `SELECT time, rows FROM read_json_auto('runs.jsonl') WHERE component = 'daily_signups' AND status = 'success' AND dayofweek(time) = 0 ORDER BY time;` Expected: earlier Sunday runs between 9 and 11, so 9 is inside their spread."
+    ],
+    "owner_action": "unknown: lineage records no owner for daily_signups; ask the team that runs it. Tell them the alert rule fired on a normal day."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "no fix is proposed",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
   },
   "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "dbac27b3828c34e88d3269106afb85fffcd41cba6acad7184df5d9a2acca9f8f"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "da92f99e4bc8c96a57d86f78bbd9e4bd3dbb59f6faad9b7c78a8fa3cbd492df5"
+    },
+    {
+      "file": "data/signups.csv",
+      "sha256": "a5bccf47fc7f2a2b3607ee7cf8ada9c28aa5f4efcc32d2d95d5677805d37db07"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "fa3aa5a053501ff1e9a111f27331f2d4b4d0a5c1b8802eae4c3ea9ab7c48b7eb"
+    },
+    {
+      "file": "logs/daily_signups.log",
+      "sha256": "89e9cdf880ffc740599b6f9bfaf37612ec8c841ee924a7fcc20bca702c61b89c"
+    },
+    {
+      "file": "logs/signups.log",
+      "sha256": "d9c5ec720c51f93e0c885ec0cb8bacd949eb46076ba63570bccd8be0fd8f4675"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "b84c4af567a4b36058fa5f2e53f651548d7e58a91393362204ec5060189c67cb"
+    }
+  ],
+  "input_folder": "incidents/false_alarm",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
   "decision": null
 }

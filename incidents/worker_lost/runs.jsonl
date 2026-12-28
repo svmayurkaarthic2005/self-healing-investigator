@@ -1,0 +1,2 @@
+{"id": "run-001", "time": "2026-12-22T23:00:00Z", "component": "aggregate_telemetry", "status": "success", "rows": 309, "nulls": {}, "total": 309.0, "error": null, "inputs": ["telemetry"], "code_version": "v1"}
+{"id": "run-002", "time": "2026-12-23T23:00:00Z", "component": "aggregate_telemetry", "status": "failed", "rows": 0, "nulls": {}, "total": 0.0, "error": {"category": "other", "column": null, "text": "executor lost: the process was terminated for exceeding its container limits"}, "inputs": ["telemetry"], "code_version": "v1"}

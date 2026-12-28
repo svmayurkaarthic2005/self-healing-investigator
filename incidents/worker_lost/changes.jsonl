@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T13:00:00Z", "component": "aggregate_telemetry", "kind": "config", "summary": "Move the executors from the large size to the small one", "object": "executor_size", "old_file": null, "new_file": null, "event_id": "evt-1401"}
+{"id": "chg-002", "time": "2026-12-23T16:30:00Z", "component": "aggregate_telemetry", "kind": "config", "summary": "Move job alerts to the new channel", "object": "alert_channel", "old_file": null, "new_file": null, "event_id": "evt-1402"}

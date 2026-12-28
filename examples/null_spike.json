@@ -1,0 +1,399 @@
+{
+  "incident": "null_spike",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "insufficient_evidence",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "crm_load: criticality unknown, SLA unknown",
+      "crm_load -> crm_contacts: criticality unknown, SLA unknown",
+      "crm_load -> crm_contacts -> country_report: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:crm_load",
+      "lineage:crm_contacts",
+      "lineage:country_report"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of crm_load is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'crm_load';"
+      },
+      {
+        "unknown": "sla_deadline of crm_load is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'crm_load';"
+      },
+      {
+        "unknown": "lineage below crm_load is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'crm_load';"
+      },
+      {
+        "unknown": "criticality of crm_contacts is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'crm_contacts';"
+      },
+      {
+        "unknown": "sla_deadline of crm_contacts is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'crm_contacts';"
+      },
+      {
+        "unknown": "lineage below crm_contacts is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'crm_contacts';"
+      },
+      {
+        "unknown": "criticality of country_report is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'country_report';"
+      },
+      {
+        "unknown": "sla_deadline of country_report is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'country_report';"
+      },
+      {
+        "unknown": "lineage below country_report is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'country_report';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "unknown",
+    "domain_ambiguous": false,
+    "evidence_ids": []
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T11:00:00Z",
+      "component": "crm_contacts",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "schema change to country"
+    },
+    {
+      "time": "2026-12-23T21:00:00Z",
+      "component": "crm_feed",
+      "source": "logs",
+      "id": "log:crm_feed:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "crm_load",
+      "source": "logs",
+      "id": "log:crm_load:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "country_report",
+      "source": "logs",
+      "id": "log:country_report:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "country_report",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run success, rows 310, total 53.0"
+    },
+    {
+      "time": "2026-12-23T23:00:05Z",
+      "component": "country_report",
+      "source": "logs",
+      "id": "log:country_report:2",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "country_report",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: total observed 53.0, expected [232.8, 349.2]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "crm_contacts",
+      "path": [
+        "crm_load",
+        "crm_contacts"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:crm_contacts"
+      ]
+    },
+    {
+      "component": "country_report",
+      "path": [
+        "crm_load",
+        "crm_contacts",
+        "country_report"
+      ],
+      "status": "observed",
+      "evidence": [
+        "alrt-001"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on country_report: total observed 53.0, expected [232.8, 349.2]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "crm_load",
+  "cause_chain": [
+    {
+      "claim": "total on country_report was 53.0, expected [232.8, 349.2]; the observed value is outside the expected range.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "The data changed there between the last good day and the failing day: crm_contacts on 2026-12-23 against 2026-12-22: country is empty in 82.9% of 310 rows, against 4.6% of 305. Written by crm_load.",
+      "evidence": [
+        "compare:crm_contacts"
+      ]
+    }
+  ],
+  "candidates": [],
+  "ruled_out": [
+    {
+      "id": "evt-901",
+      "reason": "described as a comment or reorder change, and no error record refers to its object",
+      "evidence": [
+        "chg-001"
+      ]
+    }
+  ],
+  "confidence": "insufficient",
+  "missing_evidence": [
+    "no admissible change record or known error pattern upstream of the alert",
+    "what crm_load received that day: the delivery from crm_feed, or a change or log of crm_load that explains the jump (crm_contacts on 2026-12-23 against 2026-12-22: country is empty in 82.9% of 310 rows, against 4.6% of 305)"
+  ],
+  "what_would_change_the_answer": [],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "country_report": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "crm_contacts": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "crm_load": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "crm_feed": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "country_report",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "wrong_metric",
+      "object": "total",
+      "text": "Contacts with a known country dropped: total observed 53.0, expected [232.8, 349.2]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "crm_contacts",
+      "time": "2026-12-23T11:00:00Z",
+      "event_id": "evt-901",
+      "kind": "schema",
+      "object": "country",
+      "text": "author's description: \"Add a column comment on crm_contacts.country\""
+    },
+    {
+      "id": "log:crm_feed:1",
+      "source": "logs",
+      "component": "crm_feed",
+      "time": "2026-12-23T21:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "file delivered"
+    },
+    {
+      "id": "log:crm_load:1",
+      "source": "logs",
+      "component": "crm_load",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:country_report:1",
+      "source": "logs",
+      "component": "country_report",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "country_report",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "success",
+      "object": null,
+      "text": "status=success rows=310 total=53.0 nulls={\"country\": 257}"
+    },
+    {
+      "id": "log:country_report:2",
+      "source": "logs",
+      "component": "country_report",
+      "time": "2026-12-23T23:00:05Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run finished rows=310"
+    },
+    {
+      "id": "compare:crm_contacts",
+      "source": "data",
+      "component": "crm_contacts",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "day_comparison",
+      "object": null,
+      "text": "crm_contacts on 2026-12-23 against 2026-12-22: country is empty in 82.9% of 310 rows, against 4.6% of 305",
+      "query": "SELECT CAST(\"load_date\" AS DATE) AS day, count(*) AS rows, count(*) - count(\"country\") AS \"empty_country\" FROM read_csv_auto('data/crm_contacts.csv') GROUP BY 1 ORDER BY 1;"
+    },
+    {
+      "id": "lineage:crm_load",
+      "source": "lineage",
+      "component": "crm_load",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['crm_feed'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:crm_contacts",
+      "source": "lineage",
+      "component": "crm_contacts",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['crm_load'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:country_report",
+      "source": "lineage",
+      "component": "country_report",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['crm_contacts'] criticality=not given sla_deadline=not given"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "no_change",
+    "target": "no change to crm_load",
+    "current_value": "total 53.0 on country_report, expected [232.8, 349.2]",
+    "proposed_value": "the same: no change is proposed",
+    "patch": "unknown: no change is proposed",
+    "impact": "Downstream of crm_load: crm_contacts (criticality not given, SLA not given), country_report (criticality not given, SLA not given). Lineage below it is not declared complete.",
+    "rollback": "Nothing to undo, because no change is made.",
+    "description": "No change proposed: the evidence does not single out a cause. Collect the items in the validation steps, in order.",
+    "risk": "Changing crm_load now could change the wrong thing. Downstream in lineage, affected while it waits: crm_contacts, country_report.",
+    "validation_steps": [
+      "Ask the team that runs crm_load (lineage records no owner) to confirm the jump first: crm_contacts on 2026-12-23 against 2026-12-22: country is empty in 82.9% of 310 rows, against 4.6% of 305. Run `SELECT CAST(\"load_date\" AS DATE) AS day, count(*) AS rows, count(*) - count(\"country\") AS \"empty_country\" FROM read_csv_auto('data/crm_contacts.csv') GROUP BY 1 ORDER BY 1;` Expected: those figures for the two days.",
+      "Ask the team that runs crm_load (lineage records no owner) for this: no admissible change record or known error pattern upstream of the alert. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains total on country_report; the bundle has none.",
+      "Ask the team that runs crm_load (lineage records no owner) for this: what crm_load received that day: the delivery from crm_feed, or a change or log of crm_load that explains the jump (crm_contacts on 2026-12-23 against 2026-12-22: country is empty in 82.9% of 310 rows, against 4.6% of 305). Start with `logs/crm_load.log`. Expected: a record that explains total on country_report; the bundle has none."
+    ],
+    "owner_action": "unknown: lineage records no owner for crm_load; ask the team that runs it. Start with them."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "no fix is proposed",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "fc42eac68546562a2331e533c11455efd6434712efba8e6f8812c2f5677d4bf8"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "5e814acebf607f6fcad07b7ba1e5c25cbe354fbc40f40a9e3782a13ed7d1efdb"
+    },
+    {
+      "file": "data/crm_contacts.csv",
+      "sha256": "df77fbd28859e80821cab48d31d8d5e51d61b1f49221c0897c3c82326c554b48"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "fba870af4a773e54c0bc9f7d62bc7b3951b502a31559b16d6d69813a9a71b9c9"
+    },
+    {
+      "file": "logs/country_report.log",
+      "sha256": "880835cd10298873497f900ab5ed8ba5584cff0ed9250ffe6019bd36b4970e0f"
+    },
+    {
+      "file": "logs/crm_feed.log",
+      "sha256": "68094bebee3b82477f1d3388978adab3db5e1ec6586bf71e81a1965049e7b60d"
+    },
+    {
+      "file": "logs/crm_load.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "5bec678f33e935c2ba61f0a6cb02428e7d6b9b38b1445b1d6e7ad7f0f9aca06c"
+    },
+    {
+      "file": "sql/country_report.sql",
+      "sha256": "b5839220179ac5a3c001e1839cb29c68f2b5419359fce7f8838229180b231de7"
+    }
+  ],
+  "input_folder": "incidents/null_spike",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

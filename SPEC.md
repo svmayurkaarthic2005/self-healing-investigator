@@ -133,6 +133,9 @@ Readings used by the code:
   or code change whose summary says comment or reorder is harmless.
 - The alert itself is an evidence record with source `alert`.
 - A winner with no change record proposes investigating its errors, never reverting a change.
+- A playbook row may give `limit`, the words that name the limit its errors report. Its errors-only candidate is
+  `insufficient` when a config or infra change to the same component, made between the last successful run and the
+  first failure, names one of those words in its summary or object. Those changes are listed as missing evidence.
 - A false alarm is reported with confidence `medium`.
 
 ## 12. Replay
@@ -193,7 +196,8 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 
 ## 16. Severity and failure domain
 
-`agent/severity.py`, rules only. Affected = the alert component and everything downstream of it.
+`agent/severity.py`, rules only. Affected = the component named as cause (the alert's if none is), everything
+downstream of it, and every alerted component.
 
 | Level | Condition |
 |---|---|
@@ -223,7 +227,8 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 - `timeline`: the group's alerts and admissible records by time, each line built from fields (no commit summaries or
   log text). Runs and changes with no time are never used as evidence; they are listed in `timeline_untimed`, and
   that source's coverage for their component becomes `missing`.
-- `downstream_impact`: each component below the investigated one, with its path. `observed` means a grouped alert on
+- `downstream_impact`: each component below the one named as cause (the alert's if none is), with its path; the same
+  component the proposed change lists under "Affects". `observed` means a grouped alert on
   it, or an error log or failed run within 2 hours; otherwise `possible`.
 - `--hide lineage` removes the links, so related alerts then become separate incidents.
 
@@ -231,12 +236,16 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 
 - Log lines, commit summaries, change fields (object, kind, event, component) and SQL files, comments and literals
   included, are checked with line breaks ignored. Matches of a short instruction pattern list are listed in
-  `suspicious_content`. A flagged log cannot support a confidence level, and flagged records are not sent to the model.
+  `suspicious_content`. The rules cut each instruction, to the end of its sentence, out of a record before reading it; a record that is all
+  instruction supports nothing. Flagged records are not sent to the model. Run errors, the alert, history, component
+  names, the folder name and CSV headers are checked too.
   The diff and the facts are checked again as sent: a flagged diff is left out, and flagged facts skip the model.
 - Optional `history.jsonl`: `{id, failure_domain, component_type, symptom, cause, resolution}`. Up to three with the
   winner's domain, or a `symptom` equal to the alert's `signal`, are shown as context. They are never evidence.
 - Failure classes are rows in `agent/playbooks.json`, checked at start. See [docs/ADDING_A_CLASS.md](docs/ADDING_A_CLASS.md).
-- Each trace step lists its `tool_calls` (`read`, `query`, `replay`); model steps carry token counts.
+- Each trace step lists its `tool_calls` (`read`, `query`, `replay`) and the ids it returned; model steps carry token
+  counts. The triage and causes steps list each hypothesis `opened` and `closed`, with the outcome and reason. A `loop`
+  step records each review round, and the last step the round and the number of loops.
 
 ## 19. Report wording and the diff
 

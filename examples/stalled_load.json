@@ -1,0 +1,383 @@
+{
+  "incident": "stalled_load",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "insufficient_evidence",
+  "severity": {
+    "lowest": "SEV1",
+    "highest": "SEV1",
+    "reasons": [
+      "load_parcels: criticality critical, SLA breached",
+      "load_parcels -> parcels: criticality critical, SLA breached"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:load_parcels",
+      "lineage:parcels"
+    ],
+    "missing": []
+  },
+  "failure_domain": {
+    "domain": "unknown",
+    "domain_ambiguous": false,
+    "evidence_ids": []
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T15:00:00Z",
+      "component": "load_parcels",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "config change to task_time_limit_minutes"
+    },
+    {
+      "time": "2026-12-23T16:30:00Z",
+      "component": "load_parcels",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "config change to owner"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "parcel_scans",
+      "source": "logs",
+      "id": "log:parcel_scans:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "load_parcels",
+      "source": "logs",
+      "id": "log:load_parcels:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "load_parcels",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (pipeline)"
+    },
+    {
+      "time": "2026-12-23T23:00:40Z",
+      "component": "load_parcels",
+      "source": "logs",
+      "id": "log:load_parcels:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "load_parcels",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [285.3, 348.7]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "parcels",
+      "path": [
+        "load_parcels",
+        "parcels"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:parcels"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on load_parcels: rows observed 0, expected [285.3, 348.7]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "load_parcels",
+  "cause_chain": [
+    {
+      "claim": "rows on load_parcels was 0, expected [285.3, 348.7]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-1101",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "load_parcels",
+      "failure_class": null,
+      "description": "author's description: \"Cut the load task's time limit from 60 to 5 minutes\"",
+      "evidence": [
+        "chg-001"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    },
+    {
+      "id": "evt-1102",
+      "type": "change",
+      "change_id": "chg-002",
+      "component": "load_parcels",
+      "failure_class": null,
+      "description": "author's description: \"Update the job owner label\"",
+      "evidence": [
+        "chg-002"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    },
+    {
+      "id": "pipeline_failure:load_parcels",
+      "type": "playbook",
+      "change_id": null,
+      "component": "load_parcels",
+      "failure_class": "pipeline_failure",
+      "description": "pipeline_failure errors; none of the changes since the last good run could be linked (chg-001, chg-002)",
+      "change_note": "none of the changes since the last good run could be linked (chg-001, chg-002)",
+      "unlinked_changes": [
+        "chg-001",
+        "chg-002"
+      ],
+      "evidence": [
+        "run-002",
+        "log:load_parcels:2"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "beside_one_word": false,
+        "beside_limit": [
+          "chg-001"
+        ],
+        "direct_error": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "insufficient",
+  "missing_evidence": [
+    "no run error names what evt-1101 changed",
+    "replay of evt-1101 was not run: no candidate changes SQL held in the bundle",
+    "something that confirms or rules out chg-001: it changed a limit in the configuration of load_parcels before this pipeline_failure error, and no wording links the two"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-1101",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "medium",
+      "new_top_candidate": "pipeline_failure:load_parcels"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "load_parcels": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "parcel_scans": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "load_parcels",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "load_parcels failed: rows observed 0, expected [285.3, 348.7]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "load_parcels",
+      "time": "2026-12-23T15:00:00Z",
+      "event_id": "evt-1101",
+      "kind": "config",
+      "object": "task_time_limit_minutes",
+      "text": "author's description: \"Cut the load task's time limit from 60 to 5 minutes\""
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "load_parcels",
+      "time": "2026-12-23T16:30:00Z",
+      "event_id": "evt-1102",
+      "kind": "config",
+      "object": "owner",
+      "text": "author's description: \"Update the job owner label\""
+    },
+    {
+      "id": "log:parcel_scans:1",
+      "source": "logs",
+      "component": "parcel_scans",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:load_parcels:1",
+      "source": "logs",
+      "component": "load_parcels",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "load_parcels",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=pipeline: AirflowTaskTimeout: task instance killed after running for 300 seconds"
+    },
+    {
+      "id": "log:load_parcels:2",
+      "source": "logs",
+      "component": "load_parcels",
+      "time": "2026-12-23T23:00:40Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "AirflowTaskTimeout: task instance killed after running for 300 seconds"
+    },
+    {
+      "id": "lineage:load_parcels",
+      "source": "lineage",
+      "component": "load_parcels",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['parcel_scans'] criticality=critical sla_deadline=2026-12-23T23:00:00Z"
+    },
+    {
+      "id": "lineage:parcels",
+      "source": "lineage",
+      "component": "parcels",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['load_parcels'] criticality=critical sla_deadline=2026-12-23T23:00:00Z"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "no_change",
+    "target": "no change to load_parcels",
+    "current_value": "rows 0 on load_parcels, expected [285.3, 348.7]",
+    "proposed_value": "the same: no change is proposed",
+    "patch": "unknown: no change is proposed",
+    "impact": "Downstream of load_parcels: parcels (criticality critical, SLA 2026-12-23T23:00:00Z).",
+    "rollback": "Nothing to undo, because no change is made.",
+    "description": "No change proposed: the evidence does not single out a cause. Collect the items in the validation steps, in order.",
+    "risk": "Changing load_parcels now could change the wrong thing. Downstream in lineage, affected while it waits: parcels.",
+    "validation_steps": [
+      "Ask the team that runs load_parcels (lineage records no owner) for this: no run error names what evt-1101 changed. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on load_parcels; the bundle has none.",
+      "Ask the team that runs load_parcels (lineage records no owner) for this: replay of evt-1101 was not run: no candidate changes SQL held in the bundle. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on load_parcels; the bundle has none.",
+      "Ask the team that runs load_parcels (lineage records no owner) for this: something that confirms or rules out chg-001: it changed a limit in the configuration of load_parcels before this pipeline_failure error, and no wording links the two. Start with `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'load_parcels' ORDER BY time DESC LIMIT 2;`. Expected: a record that explains rows on load_parcels; the bundle has none."
+    ],
+    "owner_action": "unknown: lineage records no owner for load_parcels; ask the team that runs it. Start with them."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "no fix is proposed",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "22c068cf2da5ab6a506601c4fe8087e364ee4b2839e3fb5ba22ac9657cc6a0c5"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "4c3802fb661f11c1ff67cc35e4ae08eed592f09ec19d06a8976a4cbf046542ce"
+    },
+    {
+      "file": "data/parcel_scans.csv",
+      "sha256": "708dd42e78bd9b0f4f11722f03daf2faa9c22553541db665d15162206ed0f0a7"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "70882792d70139f47e6fbd233d882ed1d1b6f1dfc82e0e5a6af04811c8f87953"
+    },
+    {
+      "file": "logs/load_parcels.log",
+      "sha256": "a309617e406ee4f2110ede471ef63b08326f7157e7f2f685bf7bb30689058bdb"
+    },
+    {
+      "file": "logs/parcel_scans.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "33fb7ad14cb0db4cc148394f6cde3e0ad279801522ff351197ba326e74d0e883"
+    },
+    {
+      "file": "sql/load_parcels.sql",
+      "sha256": "6d9dfe5f8c95f061c7ed0f26edc333ce1af5596e097ddfbd75f63c95ef8ad60e"
+    }
+  ],
+  "input_folder": "incidents/stalled_load",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

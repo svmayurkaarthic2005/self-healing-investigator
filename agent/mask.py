@@ -7,7 +7,7 @@ import re
 # There is only one way to match the words in between, or long input would hang the backtracking.
 _VALUE = (r"""((?:(?=[^\s&;,"']*(?i:password|passwd|pwd|token|secret|key)(?:\\*["'])?\s*[=:])"""
           r"""(?:[^\s&;,"'=:]*["']?\s*[=:]\s*(?!\s))+)?"""
-          r"""(?!(?:[eE]?\\*["']|\$\w*\$)?\[MASKED)(?:"""
+          r"""(?!(?:[eE]?\\*["']|\$\w*\$)?\[MASKED|\d{4}-\d\d-\d\dT)(?:"""  # a log line's own time is not a value
           r"""(?P<esc>\\+["'])(?:(?!(?<!\\)(?P=esc)(?![\w'"\\]))(?:(?<=[=:])\s*\n|[^\n]))*(?:(?<!\\)(?P=esc))?"""  # \"x\" in a log line
           r"""|"(?:""|\\[^"\n]|[^"\\\n])*"(?![\w'"\\])|'(?:''|\\[^'\n]|[^'\\\n])*'(?![\w'"\\])"""  # \" or \' is ambiguous
           r"""|[eE]'(?s:\\.|''|[^'\\])*'(?:(?<![=:]')(?![\w'"\\])|(?:(?<=[=:])\s*\n|[^\n])*)"""  # these two may span lines
@@ -16,6 +16,11 @@ _VALUE = (r"""((?:(?=[^\s&;,"']*(?i:password|passwd|pwd|token|secret|key)(?:\\*[
           r"""|[^\s&;,"']+))""")
 # the names whose values are secret, also used for the fields of a JSON record
 NAMES = {"password": r"password|passwd|pwd", "token": r"token", "key": r"api[_-]?key|(?:secret|access|private)[_-]?key|secret"}
+# a log line's time and level; what follows them is the message
+_STAMP = r"\d{4}-\d\d-\d\dT\S+ +\S+ +"
+# a number that says it is an id or a quantity is not a phone number
+_LABELLED = "".join(rf"(?<!(?<![A-Za-z]){word}[ =:#])(?<!(?<![A-Za-z]){word}[=:] )"
+                    for word in ("id", "rows", "total", "count", "bytes", "size"))
 # Order matters: whole blocks and URLs first, so later rules never see their insides.
 # ponytail: pattern list only; a bare secret with no known prefix or "name=" gets through.
 _RULES = [
@@ -23,6 +28,9 @@ _RULES = [
     ("password", r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:)(?!\[MASKED)[^\s/]+(?=@)", r"\1"),
     ("api_key", r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,})", ""),
     ("token", r"(\bBearer\s+)(?!\[MASKED)[A-Za-z0-9._~+/=-]+", r"\1"),
+    ("token", r"\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+", ""),  # a JSON web token, named or not
+    # "password=" ends one log line and the value is the message of the next
+    ("password", rf"""((?:(?i:{'|'.join(NAMES.values())})(?:\\*["'])?[ \t]*[=:]|(?i:key)[ \t]*=)[ \t]*\n{_STAMP})(?!\[MASKED)[^\n]+""", r"\1"),
     ("password", rf"""((?i:{NAMES['password']})(?:\\*["'])?\s*[=:]\s*)""" + _VALUE, r"\1"),
     ("token", rf"""((?i:{NAMES['token']})(?:\\*["'])?\s*[=:]\s*)""" + _VALUE, r"\1"),
     # a bare "key:" is left alone: "primary key: customer_id" names a column
@@ -30,6 +38,12 @@ _RULES = [
     ("email", r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", ""),
     # a leading + or a 3-3-4 layout; timestamps and plain numbers have neither
     ("phone", r"(?<![\w:.+-])(?:\+\d[\d ()-]{7,}\d|(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4})(?![\w-])", ""),
+    # ten digits starting 6 to 9, the Indian mobile layout. An unlabelled count or id of that shape is hidden too.
+    ("phone", rf"(?<![\w.:+-]){_LABELLED}[6-9]\d{{9}}(?![\w-]|\.\d)", ""),
+    # a lone letters-and-digits word on the line after a masked secret is taken as its second half
+    # ponytail: a secret split in the middle of a line, or before a line holding other words, gets through
+    ("token", rf"""(\[MASKED:(?:api_key|token|password|key)\][ \t"']*\n(?:{_STAMP})?[ \t]*)(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])"""
+              r"""[\w+/=-]{6,}(?=[ \t]*(?:$|\n|["';]|\*/))""", r"\1"),
 ]
 
 
@@ -40,10 +54,18 @@ def _keep_quotes(kind):
     return new
 
 
+def _closed_up(kind):
+    """A value found on the line after its name joins it; the line breaks follow, so line numbers hold."""
+    def new(match):
+        name, breaks = match[1], match[1].count("\n")
+        return f"{name.rstrip() if breaks else name}[MASKED:{kind}]" + "\n" * breaks
+    return new
+
+
 def mask(text, counts=None, code=False):
     """Replace sensitive parts of text with [MASKED:<kind>], adding to counts[kind]."""
     for kind, pattern, keep in _RULES:
-        new = f"{keep}[MASKED:{kind}]"
+        new = _closed_up(kind) if _VALUE in pattern else f"{keep}[MASKED:{kind}]"
         if code and _VALUE in pattern:  # in SQL, "a_key = b.a_key" is a join; only a quoted literal is a secret
             pattern = pattern.replace(_VALUE, rf"""(?![eE]?["']\[MASKED|\$\w*\$\[MASKED)(?P<lit>(?s:{SQL_LITERAL})(?:(?![\w'"\\])|[^\n]*)|(?:[eE]?["']|\$(?:[A-Za-z_]\w*)?\$)[^\n]*)""")
             new = _keep_quotes(kind)

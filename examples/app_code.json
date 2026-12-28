@@ -1,0 +1,353 @@
+{
+  "incident": "app_code",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "score_sessions: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:score_sessions"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of score_sessions is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'score_sessions';"
+      },
+      {
+        "unknown": "sla_deadline of score_sessions is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'score_sessions';"
+      },
+      {
+        "unknown": "lineage below score_sessions is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'score_sessions';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "application_code",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "chg-001",
+      "run-002",
+      "log:score_sessions:2"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T17:00:00Z",
+      "component": "score_sessions",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "code change to score.py"
+    },
+    {
+      "time": "2026-12-23T17:30:00Z",
+      "component": "score_sessions",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "config change to owner"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "clicks",
+      "source": "logs",
+      "id": "log:clicks:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "score_sessions",
+      "source": "logs",
+      "id": "log:score_sessions:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "score_sessions",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (application)"
+    },
+    {
+      "time": "2026-12-23T23:00:03Z",
+      "component": "score_sessions",
+      "source": "logs",
+      "id": "log:score_sessions:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "score_sessions",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [275.4, 336.6]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on score_sessions: rows observed 0, expected [275.4, 336.6]. Most likely cause: change chg-001 on score_sessions. Checked: an error record names the changed object. Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "score_sessions",
+  "cause_chain": [
+    {
+      "claim": "rows on score_sessions was 0, expected [275.4, 336.6]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "score_sessions: author's description: \"Deploy score_sessions with the refactored scoring function\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:score_sessions:2"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-1001",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "score_sessions",
+      "failure_class": null,
+      "description": "author's description: \"Deploy score_sessions with the refactored scoring function\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:score_sessions:2"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": true,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "medium"
+    },
+    {
+      "id": "evt-1002",
+      "type": "change",
+      "change_id": "chg-002",
+      "component": "score_sessions",
+      "failure_class": null,
+      "description": "author's description: \"Update the job owner label\"",
+      "evidence": [
+        "chg-002"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "replay of evt-1001 was not run: no candidate changes SQL held in the bundle"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-1001",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "insufficient",
+      "new_top_candidate": "evt-1002"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "score_sessions": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "clicks": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "score_sessions",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "score_sessions failed: rows observed 0, expected [275.4, 336.6]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "score_sessions",
+      "time": "2026-12-23T17:00:00Z",
+      "event_id": "evt-1001",
+      "kind": "code",
+      "object": "score.py",
+      "text": "author's description: \"Deploy score_sessions with the refactored scoring function\""
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "score_sessions",
+      "time": "2026-12-23T17:30:00Z",
+      "event_id": "evt-1002",
+      "kind": "config",
+      "object": "owner",
+      "text": "author's description: \"Update the job owner label\""
+    },
+    {
+      "id": "log:clicks:1",
+      "source": "logs",
+      "component": "clicks",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:score_sessions:1",
+      "source": "logs",
+      "component": "score_sessions",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "score_sessions",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=application: Traceback: KeyError 'duration' in score.py line 42"
+    },
+    {
+      "id": "log:score_sessions:2",
+      "source": "logs",
+      "component": "score_sessions",
+      "time": "2026-12-23T23:00:03Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "Traceback: KeyError 'duration' in score.py line 42"
+    },
+    {
+      "id": "lineage:score_sessions",
+      "source": "lineage",
+      "component": "score_sessions",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['clicks'] criticality=not given sla_deadline=not given"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "code",
+    "description": "Undo change chg-001 on score_sessions: redeploy the score.py that ran before this change (author's description: \"Deploy score_sessions with the refactored scoring function\").",
+    "target": "score.py on score_sessions; the bundle holds no copy of it",
+    "current_value": "score.py as changed by chg-001 (author's description: \"Deploy score_sessions with the refactored scoring function\")",
+    "proposed_value": "unknown: the bundle holds no earlier copy of score.py and the runs do not show a different version for it; redeploy the build from before chg-001",
+    "patch": "unknown: the bundle holds no before and after file for chg-001",
+    "impact": "No component in lineage depends on score_sessions. Lineage below it is not declared complete.",
+    "owner_action": "unknown: lineage records no owner for score_sessions; ask the team that runs it. Needed only if you cannot change score_sessions yourself.",
+    "risk": "Everything else shipped with this change is undone too, so score_sessions loses it. Downstream in lineage: nothing.",
+    "validation_steps": [
+      "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on score_sessions.",
+      "Read the current state: `SELECT component, version, deployed_at FROM deployments WHERE component = 'score_sessions' ORDER BY deployed_at DESC;` (use your platform's table if it differs; the bundle holds no live state). Expected: the newest row is the chg-001 deploy before the fix, and the earlier build after it.",
+      "After the fix, run score_sessions and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'score_sessions' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 275.4 and 336.6 (it was 0), and no \"Traceback: KeyError 'duration' in score.py line 42\" error."
+    ],
+    "rollback": "Redeploy the chg-001 build of score.py."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "the fix is not a SQL revert",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "97ce0911c5252e626219b2f8ae239ef7a5db71ae3c97021ee790dff6c38a9af8"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "cbf7aebc5d9db253f8105120db6059280de8baf8be0b66468e6f96c4583968a0"
+    },
+    {
+      "file": "data/clicks.csv",
+      "sha256": "e5614434ce2d5c172de700939a5b53de059f783d50f3be015ac6a29051ef21ae"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "126324d9d61b94d8d2884ea0ad641355ce07ef83d9290343a9ab8a7824b35b21"
+    },
+    {
+      "file": "logs/clicks.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "logs/score_sessions.log",
+      "sha256": "ca8f74c8327cdfc103ee0e50d5f6f5ad2fdf2c90bdd8b85e4f5ba79dde63b586"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "61f28906b4133cbb417eb3e35d88a61fcfb49f6aef347bca908cde50d7f2982d"
+    },
+    {
+      "file": "sql/score_sessions.sql",
+      "sha256": "d665cc98f26d56e3b37cef800d226e5be2189215da19c95f3612601f6b3948fb"
+    }
+  ],
+  "input_folder": "incidents/app_code",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

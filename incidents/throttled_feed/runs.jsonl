@@ -1,0 +1,2 @@
+{"id": "run-001", "time": "2026-12-22T23:00:00Z", "component": "pull_carrier_events", "status": "success", "rows": 287, "nulls": {}, "total": 287.0, "error": null, "inputs": ["carrier_events"], "code_version": "v1"}
+{"id": "run-002", "time": "2026-12-23T23:00:00Z", "component": "pull_carrier_events", "status": "failed", "rows": 0, "nulls": {}, "total": 0.0, "error": {"category": "other", "column": null, "text": "carrier API is throttling us: the request budget for this minute is used up"}, "inputs": ["carrier_events"], "code_version": "v1"}

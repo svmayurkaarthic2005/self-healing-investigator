@@ -1,0 +1,366 @@
+{
+  "incident": "rate_limit",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "fetch_orders: criticality unknown, SLA unknown",
+      "fetch_orders -> partner_orders: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:fetch_orders",
+      "lineage:partner_orders"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of fetch_orders is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'fetch_orders';"
+      },
+      {
+        "unknown": "sla_deadline of fetch_orders is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'fetch_orders';"
+      },
+      {
+        "unknown": "lineage below fetch_orders is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'fetch_orders';"
+      },
+      {
+        "unknown": "criticality of partner_orders is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'partner_orders';"
+      },
+      {
+        "unknown": "sla_deadline of partner_orders is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'partner_orders';"
+      },
+      {
+        "unknown": "lineage below partner_orders is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'partner_orders';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "api_rate_limit",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "run-002",
+      "log:fetch_orders:2"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T12:00:00Z",
+      "component": "fetch_orders",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "config change to description"
+    },
+    {
+      "time": "2026-12-23T22:59:00Z",
+      "component": "partner_api",
+      "source": "logs",
+      "id": "log:partner_api:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "fetch_orders",
+      "source": "logs",
+      "id": "log:fetch_orders:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "fetch_orders",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (rate_limit)"
+    },
+    {
+      "time": "2026-12-23T23:00:06Z",
+      "component": "fetch_orders",
+      "source": "logs",
+      "id": "log:fetch_orders:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "fetch_orders",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [268.2, 327.8]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "partner_orders",
+      "path": [
+        "fetch_orders",
+        "partner_orders"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:partner_orders"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on fetch_orders: rows observed 0, expected [268.2, 327.8]. Most likely cause: api_rate_limit errors on fetch_orders; none of the changes since the last good run could be linked (chg-001). Checked: the failed run and a log both show the error. Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "fetch_orders",
+  "cause_chain": [
+    {
+      "claim": "rows on fetch_orders was 0, expected [268.2, 327.8]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "fetch_orders: api_rate_limit errors; none of the changes since the last good run could be linked (chg-001)",
+      "evidence": [
+        "run-002",
+        "log:fetch_orders:2",
+        "chg-001"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "api_rate_limit:fetch_orders",
+      "type": "playbook",
+      "change_id": null,
+      "component": "fetch_orders",
+      "failure_class": "api_rate_limit",
+      "description": "api_rate_limit errors; none of the changes since the last good run could be linked (chg-001)",
+      "change_note": "none of the changes since the last good run could be linked (chg-001)",
+      "unlinked_changes": [
+        "chg-001"
+      ],
+      "evidence": [
+        "run-002",
+        "log:fetch_orders:2"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "beside_one_word": false,
+        "beside_limit": [],
+        "direct_error": true
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "medium"
+    },
+    {
+      "id": "evt-701",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "fetch_orders",
+      "failure_class": null,
+      "description": "author's description: \"Update the job description\"",
+      "evidence": [
+        "chg-001"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "no run error names what api_rate_limit:fetch_orders changed",
+    "replay of api_rate_limit:fetch_orders was not run: no candidate changes SQL held in the bundle"
+  ],
+  "what_would_change_the_answer": [],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "fetch_orders": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "partner_api": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "fetch_orders",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "fetch_orders failed: rows observed 0, expected [268.2, 327.8]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "fetch_orders",
+      "time": "2026-12-23T12:00:00Z",
+      "event_id": "evt-701",
+      "kind": "config",
+      "object": "description",
+      "text": "author's description: \"Update the job description\""
+    },
+    {
+      "id": "log:partner_api:1",
+      "source": "logs",
+      "component": "partner_api",
+      "time": "2026-12-23T22:59:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "request served status=200"
+    },
+    {
+      "id": "log:fetch_orders:1",
+      "source": "logs",
+      "component": "fetch_orders",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "fetch_orders",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=rate_limit: 429 Too Many Requests from partner_api; retry after 3600 seconds"
+    },
+    {
+      "id": "log:fetch_orders:2",
+      "source": "logs",
+      "component": "fetch_orders",
+      "time": "2026-12-23T23:00:06Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "429 Too Many Requests from partner_api; retry after 3600 seconds"
+    },
+    {
+      "id": "lineage:fetch_orders",
+      "source": "lineage",
+      "component": "fetch_orders",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['partner_api'] criticality=not given sla_deadline=not given"
+    },
+    {
+      "id": "lineage:partner_orders",
+      "source": "lineage",
+      "component": "partner_orders",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['fetch_orders'] criticality=not given sla_deadline=not given"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "wait",
+    "description": "Investigate the api_rate_limit errors on fetch_orders; none of the changes since the last good run could be linked (chg-001), so there is nothing to revert. Check its request rate against the provider's quota. Take it to the team that runs fetch_orders, and the provider of partner_api.",
+    "target": "calls from fetch_orders to partner_api",
+    "current_value": "\"429 Too Many Requests from partner_api; retry after 3600 seconds\" (log:fetch_orders:2, 2026-12-23T23:00:06Z)",
+    "proposed_value": "no change: wait until 2026-12-24T00:00:06+00:00 (3600 seconds after the error at 2026-12-23T23:00:06Z), then run fetch_orders again",
+    "patch": "unknown: no change is linked to these errors, so there are no files to compare",
+    "impact": "Downstream of fetch_orders: partner_orders (criticality not given, SLA not given). Lineage below it is not declared complete.",
+    "owner_action": "unknown: lineage records no owner for fetch_orders; ask the team that runs it. We cannot change partner_api: ask its provider (no contact is recorded).",
+    "risk": "Nothing is changed. Until this clears, fetch_orders has no new output. Downstream in lineage: partner_orders.",
+    "validation_steps": [
+      "Read the failed run: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'fetch_orders' AND status = 'failed';` Expected: the error quoted as the current value.",
+      "Review chg-001 with its author; nothing links them to the error, which does not clear them: `SELECT id, time, summary FROM read_json_auto('changes.jsonl') WHERE component = 'fetch_orders';` Expected: these records, none of which explains the error.",
+      "It has cleared when a later run of fetch_orders is clean: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'fetch_orders' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 268.2 and 327.8 (it was 0), and no api_rate_limit error in that run or its log."
+    ],
+    "rollback": "Nothing to undo, because this proposal changes nothing. If you change fetch_orders while investigating, record the old value before you do."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "the fix is not a SQL revert",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "8795ae921410a38cbad08ec9ff0ec95464c5ca9b8cde863258159b1dd768703a"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "1f7d961b135eb645bf91528df69ac494b821dc1a445e07a4796292c76afa0078"
+    },
+    {
+      "file": "data/partner_orders.csv",
+      "sha256": "a61c3a8193c112184111b406602055ccfed04391a61dd858f13286da603951b4"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "61185af8e34f51f21f8934850f1b20b5cc4f49cf5a7512132156c272db749034"
+    },
+    {
+      "file": "logs/fetch_orders.log",
+      "sha256": "6ecfc2a1c21c340bb1eca19410d6797c869d96ff09bc2cf12556a6e9bdbe7af1"
+    },
+    {
+      "file": "logs/partner_api.log",
+      "sha256": "f09c5ef78815d8165dd35b10cc40e7c6e16a0e50ac03965c409b3c09b22c49eb"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "abeeb82f36308ec64dcaeb5ae863ee24a8479ee59899225af872c767f0015427"
+    },
+    {
+      "file": "sql/fetch_orders.sql",
+      "sha256": "1cb568b2b823507935e6984780fc235347b8c521d024539708c713c3e796c3d6"
+    }
+  ],
+  "input_folder": "incidents/rate_limit",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

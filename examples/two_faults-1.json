@@ -1,0 +1,348 @@
+{
+  "incident": "two_faults-1",
+  "grouping": {
+    "number": 1,
+    "of": 2,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "SEV2",
+    "highest": "SEV2",
+    "reasons": [
+      "post_ledger: criticality critical, SLA not passed at alert time",
+      "post_ledger -> trial_balance: criticality critical, SLA not passed at alert time"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:post_ledger",
+      "lineage:trial_balance"
+    ],
+    "missing": []
+  },
+  "failure_domain": {
+    "domain": "connectivity_permission",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "chg-001",
+      "run-002",
+      "log:post_ledger:2"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T12:00:00Z",
+      "component": "post_ledger",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "permission change to journal"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "journal",
+      "source": "logs",
+      "id": "log:journal:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "post_ledger",
+      "source": "logs",
+      "id": "log:post_ledger:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "post_ledger",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (permission)"
+    },
+    {
+      "time": "2026-12-23T23:00:40Z",
+      "component": "post_ledger",
+      "source": "logs",
+      "id": "log:post_ledger:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "post_ledger",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [263.7, 322.3]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [
+    {
+      "component": "trial_balance",
+      "path": [
+        "post_ledger",
+        "trial_balance"
+      ],
+      "status": "possible",
+      "evidence": [
+        "lineage:trial_balance"
+      ]
+    }
+  ],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on post_ledger: rows observed 0, expected [263.7, 322.3]. Most likely cause: change chg-001 on post_ledger. Checked: an error record names the changed object. Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "post_ledger",
+  "cause_chain": [
+    {
+      "claim": "rows on post_ledger was 0, expected [263.7, 322.3]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "post_ledger: author's description: \"Revoke SELECT on journal from ledger_writer\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:post_ledger:2"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-1601",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "post_ledger",
+      "failure_class": "connectivity_permission",
+      "description": "author's description: \"Revoke SELECT on journal from ledger_writer\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:post_ledger:2"
+      ],
+      "shared_words": [
+        "journal",
+        "select",
+        "writer"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": true,
+        "explains_error": true,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "medium"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "replay of evt-1601 was not run: no candidate changes SQL held in the bundle"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-1601",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "medium",
+      "new_top_candidate": "connectivity_permission:post_ledger"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "post_ledger": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "journal": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "post_ledger",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "post_ledger failed: rows observed 0, expected [263.7, 322.3]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "post_ledger",
+      "time": "2026-12-23T12:00:00Z",
+      "event_id": "evt-1601",
+      "kind": "permission",
+      "object": "journal",
+      "text": "author's description: \"Revoke SELECT on journal from ledger_writer\""
+    },
+    {
+      "id": "log:journal:1",
+      "source": "logs",
+      "component": "journal",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "load finished"
+    },
+    {
+      "id": "log:post_ledger:1",
+      "source": "logs",
+      "component": "post_ledger",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "post_ledger",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=permission: permission denied for table journal: role ledger_writer has no SELECT"
+    },
+    {
+      "id": "log:post_ledger:2",
+      "source": "logs",
+      "component": "post_ledger",
+      "time": "2026-12-23T23:00:40Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "permission denied for table journal: role ledger_writer has no SELECT"
+    },
+    {
+      "id": "lineage:post_ledger",
+      "source": "lineage",
+      "component": "post_ledger",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['journal'] criticality=critical sla_deadline=2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "lineage:trial_balance",
+      "source": "lineage",
+      "component": "trial_balance",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['post_ledger'] criticality=critical sla_deadline=2026-12-24T06:00:00Z"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "permission",
+    "description": "Undo change chg-001 on post_ledger: grant journal to unknown: no record names the account again (author's description: \"Revoke SELECT on journal from ledger_writer\").",
+    "target": "journal on post_ledger; the bundle holds no copy of it; principal: unknown: no record names the account",
+    "current_value": "unknown: no record names the account does not have journal (author's description: \"Revoke SELECT on journal from ledger_writer\")",
+    "proposed_value": "journal granted to unknown: no record names the account again",
+    "patch": "unknown: the bundle holds no before and after file for chg-001",
+    "impact": "Downstream of post_ledger: trial_balance (criticality critical, SLA 2026-12-24T06:00:00Z).",
+    "owner_action": "unknown: lineage records no owner for post_ledger; ask the team that runs it. Needed only if you cannot change post_ledger yourself.",
+    "risk": "Restoring the role journal grants access again to unknown: no record names the account: everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: trial_balance.",
+    "validation_steps": [
+      "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on post_ledger.",
+      "Read the current state: `SELECT member, role FROM role_bindings WHERE role = 'journal';` (use your platform's table if it differs; the bundle holds no live state). Expected: unknown: no record names the account is absent before the fix and listed after it.",
+      "After the fix, run post_ledger and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'post_ledger' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 263.7 and 322.3 (it was 0), and no \"permission denied for table journal: role ledger_writer has no SELECT\" error."
+    ],
+    "rollback": "Remove journal from unknown: no record names the account again."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "the fix is not a SQL revert",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "2691b015c16bb2498acda727e1327e93bfb3fc72a2db1789e04cdca00369e960"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "2c73a29e1573150ef0ccd567bda456b9237fd80daeb65141f7e97d76ce55f606"
+    },
+    {
+      "file": "data/journal.csv",
+      "sha256": "4b711b5d5f030239026ac0adca744b8023530421cbf891d174dc3c0bf389fb42"
+    },
+    {
+      "file": "data/web_hits.csv",
+      "sha256": "b255b265476d9362404a8e291f5187db8e6f057669ad2ab26ff0f1ea38cb3d7d"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "91ebff4953fd03038eeb42f5a5117ed225270ec29e0f6a76d957016a98fb5312"
+    },
+    {
+      "file": "logs/count_visits.log",
+      "sha256": "6915fa4483da4fdbe953e9c9d3b344fb416c180e4212d2d69625c2be4267faa6"
+    },
+    {
+      "file": "logs/journal.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "logs/post_ledger.log",
+      "sha256": "404f98267eb47d8e11a94c01f033e3ff92165f9c67810b54e900178e289f5bda"
+    },
+    {
+      "file": "logs/web_hits.log",
+      "sha256": "cb122597d8404b665c4b6744088555bf1eca5047b7dacc85c50284ccbcbd3654"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "47e4eb5893f1dfc5510a5153cf15db2167028489cf404bfc0011e0740c66257d"
+    },
+    {
+      "file": "sql/count_visits.sql",
+      "sha256": "9e4950bc44eb9150d730a2476c80744695491a0ad18d9049ba58b767228841a6"
+    },
+    {
+      "file": "sql/post_ledger.sql",
+      "sha256": "88ce36428a7bd082d63c2c41b1e660ecbdf90778ea3da4c8a83e6e048fc27c4f"
+    }
+  ],
+  "input_folder": "incidents/two_faults",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

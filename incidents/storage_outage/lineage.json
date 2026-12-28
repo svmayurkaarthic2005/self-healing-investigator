@@ -1,0 +1,49 @@
+{
+  "components": [
+    {
+      "id": "invoices",
+      "type": "table",
+      "depends_on": [],
+      "criticality": "high",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "export_invoices",
+      "type": "job",
+      "depends_on": [
+        "invoices"
+      ],
+      "criticality": "high",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    },
+    {
+      "id": "invoice_files",
+      "type": "table",
+      "depends_on": [
+        "export_invoices"
+      ],
+      "criticality": "high",
+      "sla_deadline": "2026-12-24T06:00:00Z"
+    }
+  ],
+  "coverage": {
+    "invoices": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "export_invoices": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    },
+    "invoice_files": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete",
+      "lineage": "complete"
+    }
+  }
+}

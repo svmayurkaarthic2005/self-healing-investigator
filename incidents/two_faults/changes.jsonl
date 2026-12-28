@@ -1,0 +1,2 @@
+{"id": "chg-001", "time": "2026-12-23T12:00:00Z", "component": "post_ledger", "kind": "permission", "summary": "Revoke SELECT on journal from ledger_writer", "object": "journal", "old_file": null, "new_file": null, "event_id": "evt-1601"}
+{"id": "chg-002", "time": "2026-12-23T13:00:00Z", "component": "count_visits", "kind": "config", "summary": "Lower the worker memory from 4 GB to 1 GB", "object": "worker_memory", "old_file": null, "new_file": null, "event_id": "evt-1701"}

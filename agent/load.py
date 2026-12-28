@@ -1,4 +1,5 @@
 """Load incident records; mask them on the way in. Nothing unmasked leaves this module."""
+import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -61,6 +62,13 @@ def _code(sql):
     return [m.group() for m in found if not m.group().startswith(("--", "/*"))]
 
 
+def fingerprint(folder):
+    """[{file, sha256}] for every file of the bundle, so a decision can be bound to what was read."""
+    folder = Path(folder).resolve()
+    return [{"file": mask(path.relative_to(folder).as_posix()), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            for path in sorted(folder.rglob("*")) if path.is_file() and path.resolve().is_relative_to(folder)]
+
+
 def load(folder):
     folder = Path(folder).resolve()
     counts = {}
@@ -118,6 +126,7 @@ def load(folder):
 
     return {
         "folder": folder,
+        "inputs": fingerprint(folder),
         "sql": {name: masked for name, (_, masked) in sql.items()},
         "alert": alerts[0],
         "alerts": alerts,

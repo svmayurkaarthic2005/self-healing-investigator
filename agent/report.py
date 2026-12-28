@@ -4,8 +4,9 @@ import re
 from html import escape
 from pathlib import Path
 
-from .decision import digest, serialize
+from .decision import ROUNDS, digest, serialize
 from .mask import mask
+from .proposal import proposal  # noqa: F401  (run.py calls report.proposal)
 from .severity import sentence
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,29 +18,6 @@ def claim(text, ids, known):
     if not ids or not set(ids) <= set(known):
         raise ValueError(f"claim without retrieved evidence: {text!r} {ids}")
     return {"claim": text, "evidence": list(ids)}
-
-
-def proposal(verdict, winner):
-    if verdict != "root_cause_found":
-        description = ("No change: the signal is a false alarm." if verdict == "false_alarm"
-                       else "No change proposed until the missing evidence is collected.")
-        return {"description": description, "status": "not_applied", "risk": "none",
-                "validation_steps": [], "rollback": "not applicable"}
-    if not winner["change_id"]:  # errors with no change record: nothing to revert
-        return {"description": f"Investigate the {winner['failure_class']} errors on {winner['component']}; "
-                               "there is no change record to revert.",
-                "status": "not_applied", "risk": "none",
-                "validation_steps": ["Read the cited error records with the owner of the component.",
-                                     "Confirm the alert metric is back inside its expected range."],
-                "rollback": "not applicable"}
-    target = f"{winner['change_id']} on {winner['component']}"
-    return {"description": f"Revert or correct change {target} ({winner['description']}).",
-            "status": "not_applied",
-            "risk": "Reverting may break anything that already relies on the change.",
-            "validation_steps": [f"Review the diff of {winner['change_id']} with its owner.",
-                                 "Re-run the affected components on a non-production copy.",
-                                 "Confirm the alert metric is back inside its expected range."],
-            "rollback": f"Re-apply change {winner['change_id']} if the revert does not clear the alert."}
 
 
 def similar(history, domain, signal):
@@ -72,12 +50,15 @@ def _summary(verdict, confidence, winner, alert, reason):
         file = next((x[4:] for x in lines if x.startswith("+++ ")), None)
         cause = f"change {winner['change_id']} on {winner['component']}" + (f" (diff of {file})" if file else "")
     else:
-        cause = f"{winner['failure_class']} errors on {winner['component']}, with no change record"
+        cause = (f"{winner['failure_class']} errors on {winner['component']}; "
+                 f"{winner.get('change_note', 'no change could be linked')}")
     checks = []
     if winner.get("replay") == "confirmed":
         checks.append("undoing only this change brought the result back to normal")
     if winner["flags"].get("error_names_object"):
         checks.append("an error record names the changed object")
+    elif winner["flags"].get("explains_error"):
+        checks.append(f"the failed run's error shares words with the change ({', '.join(winner['shared_words'])})")
     if winner["flags"].get("direct_error"):
         checks.append("the failed run and a log both show the error")
     return (f"{seen} Most likely cause: {cause}. Checked: {' and '.join(checks) or 'by time and lineage only'}. "
@@ -89,6 +70,12 @@ def explain(candidate, records, replayed):
     said = []
     if candidate["flags"].get("error_names_object"):
         said.append("An error record names the changed object.")
+    elif candidate["flags"].get("one_word"):
+        said.append(f"It shares only one word ({candidate['shared_words'][0]}) with the failed run's error, which is "
+                    "not enough to blame it or to rule it out.")
+    elif candidate["flags"].get("explains_error"):
+        said.append(f"The failed run's error shares words with this change ({', '.join(candidate['shared_words'])}), "
+                    "and the change came just before the failures began. This is a word match, not proof.")
     elif candidate["type"] == "change":
         logged = any(records.get(i, {}).get("source") == "logs" for i in candidate["evidence"])
         said.append("Only a log line names the changed object, and log text alone does not count." if logged
@@ -106,6 +93,18 @@ def explain(candidate, records, replayed):
     return " ".join(said)
 
 
+def hypotheses(ranked, ruled_out, winner, records, replayed):
+    """For the trace: every cause that was considered, opened and then closed with the reason."""
+    known = {r["id"]: r for r in records}
+    opened = [{"id": c["id"], "about": f"{c['component']}: {c['description']}"} for c in ranked]
+    opened += [{"id": r["id"], "about": "a change before the failure"} for r in ruled_out]
+    closed = [{"id": c["id"],
+               "outcome": "chosen" if winner and c["id"] == winner["id"] else "not_chosen" if winner else "left_open",
+               "reason": f"confidence {c['confidence']}. {explain(c, known, replayed)}"} for c in ranked]
+    closed += [{"id": r["id"], "outcome": "ruled_out", "reason": r["reason"]} for r in ruled_out]
+    return {"opened": opened, "closed": closed}
+
+
 def filename(incident):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", incident).strip(".") or "incident"
 
@@ -119,7 +118,75 @@ def _list(items, empty="none"):
     return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>" if items else f"<p>{empty}</p>"
 
 
-def render(p):
+STATUS = {None: "pending", "approve": "approved", "reject": "rejected", "investigate": "sent back"}
+
+
+def stem(p):
+    """File name of this report version: <incident>, then <incident>.r2 and .r3."""
+    return filename(p["incident"]) + (f".r{p['round']}" if p["round"] > 1 else "")
+
+
+def again_command(p):
+    folder = p["input_folder"]
+    folder = f'"{folder}"' if " " in folder else folder
+    return f"python run.py {folder} --again out/{stem(p)}.json"
+
+
+def _table(head, rows):
+    """A table from plain values; everything is escaped here."""
+    def line(cells, tag):
+        return "<tr>" + "".join(f"<{tag}>{_e(c)}</{tag}>" for c in cells) + "</tr>"
+
+    return "<table>" + line(head, "th") + "".join(line(r, "td") for r in rows) + "</table>"
+
+
+def measured(m):
+    """The measured impact section: what reverting the SQL would change in the output."""
+    if m["status"] != "measured":
+        return (f"<p><b>{_e(m['status'].replace('_', ' '))}</b>: {_e(m['reason'])}</p>"
+                f"<p>{_e(m['note'])}</p>")
+    sides = [m["current"], m["reverted"], m["last_good"]]
+
+    def share(side, column):
+        if column not in side.get("columns", ()) or not side.get("rows"):
+            return "-"
+        return f"{side['nulls'].get(column, 0) / side['rows']:.1%}"
+
+    columns = list(dict.fromkeys(c for side in sides for c in side.get("columns", ())))
+    rows = [[label, *(side.get(key, "no output") for side in sides)] for label, key in
+            (("rows", "rows"), ("total", "total"))]
+    rows += [[f"empty in {c}", *(share(side, c) for side in sides)] for c in columns]
+    rows.append(["columns", *(", ".join(side.get("columns", ())) or "no output" for side in sides)])
+    body = (f"<p>Only the output of {_e(m['component'])} is compared, for {_e(m['day'])}, with change "
+            f"{_e(m['change_id'])} reverted.</p>"
+            + "".join(f"<p><b>Warning: {_e(w)}</b></p>" for w in m["warnings"])
+            + _table(["", "current", "reverted", f"last good run ({m['last_good']['run_id']}, as logged)"], rows))
+    renamed = [f"{a} to {b}" for a, b in m["columns_renamed"]]
+    # with no output from the failing run, "renamed: none" is about the last good run, not about the change
+    since = "Compared with the last good run: " if "row_diff" in m else ""
+    body += "<p>" + _e(since + "; ".join(f"columns {word}: {', '.join(x) or 'none'}" for word, x in
+                                 (("added", m["columns_added"]), ("removed", m["columns_removed"]),
+                                  ("renamed", renamed)))) + "</p>"
+    if "row_diff" in m:
+        body += f"<p>Row comparison {_e(m['row_diff'])}.</p>"
+    else:
+        body += (f"<p>Whole rows: {_e(m['rows_added'])} added, {_e(m['rows_removed'])} removed. Changed rows"
+                 + (f" (matched by {_e(m['key'])}; each also counts as one removed and one added)" if m["key"] else "")
+                 + f": {_e(m['rows_changed'])}.</p>")
+        head = {"added": m["reverted"]["columns"], "removed": m["current"]["columns"]}
+        for kind, names in head.items():
+            if m["samples"][kind]:
+                body += f"<p>Sample rows {kind}:</p>" + _table(names, m["samples"][kind])
+        if m["samples"]["changed"]:
+            body += "<p>Sample rows changed:</p>" + _table(
+                ["", *m["reverted"]["columns"], "differs in"],
+                [[side, *x[side], ", ".join(x["differs"]) if side == "reverted" else ""]
+                 for x in m["samples"]["changed"] for side in ("current", "reverted")])
+    return (body + "<p>Not checked, no SQL in the bundle: " + _e(", ".join(m["not_checked"]) or "none")
+            + f".</p><p>{_e(m['note'])}</p>")
+
+
+def render(p, decided=None):
     """The package as one self-contained page: no links out, no scripts, every string escaped."""
     anchor = {r["id"]: f"ev{n}" for n, r in enumerate(p["evidence_records"])}
 
@@ -147,10 +214,36 @@ def render(p):
                       for x in p["downstream_impact"] if x["status"] == status])
 
     sha = digest(serialize(p))
-    name = filename(p["incident"])
-    line = 'python run.py --decide out/{}.json {} --by "your name" --reason "your reason" --expect-sha {}'
-    commands = "".join(f"<pre>{_e(line.format(name, word, sha))}</pre>" for word in ("approve", "reject"))
+    line = 'python run.py --decide out/{}.json {} --by "your name" --reason "your reason"{} --expect-sha {}'
+    words = [("approve", ""), ("reject", "")] + ([("investigate", ' --question "what to check"')]
+                                                 if p["round"] < ROUNDS else [])
+    commands = "".join(f"<pre>{_e(line.format(stem(p), word, extra, sha))}</pre>" for word, extra in words)
     refused = "" if p["verdict"] == "root_cause_found" else "<p>Approve will be refused: there is no root cause to approve.</p>"
+    word = decided["decision"] if decided else None
+    after = f"<p>Run the next round from the project folder:</p><pre>{_e(again_command(p))}</pre>"
+    banner = (f'<div style="border:3px solid;padding:0 1em"><p><b>Status: {STATUS[word]}</b> (round {p["round"]} of '
+              f"{ROUNDS}). Report SHA-256: <code>{sha}</code></p>"
+              + (f"<p>By {_e(decided['by'])} at {_e(decided['time'])}: {_e(decided['reason'])}</p>" if decided else "")
+              + (f"<p>To check: {_e(decided['question'])}</p>{after}" if word == "investigate" else "")
+              + (f"<p><b>{_e(p['escalation'])}</b></p>" if p["escalation"] else "") + "</div>")
+    ask = ("<p>This version has its decision; no other can be recorded. Nothing was applied.</p>" if decided else
+           f'<p style="border:2px solid;padding:1em">pending: {" / ".join(w for w, _ in words)}</p>'
+           "<p>Record your decision from the project folder. Nothing is applied whichever you choose.</p>"
+           f"{refused}{commands}")
+    chain = p["cause_chain"]
+    if winner:
+        why = f"{_e(chain[1]['claim'])} [{cite(chain[1]['evidence'])}]<br>{_e(explain(winner, records, p['replay']))}"
+    elif p["verdict"] == "false_alarm":
+        why = f"A false alarm: the alert fired, but the value is normal. [{cite(chain[0]['evidence'])}]"
+    else:  # say what is known: where the data itself jumped, and that no cause stands
+        why = "No single cause is supported by the evidence." + "".join(
+            f"<br>{_e(c['claim'])} [{cite(c['evidence'])}]" for c in chain[1:] if c["evidence"][0].startswith("compare:"))
+    first = [("What broke", f"{_e(chain[0]['claim'])} [{cite(chain[0]['evidence'])}]"),
+             ("Why", why),
+             ("What to change", f"<b>NOT APPLIED.</b> {_e(change['description'])}"),
+             ("Confidence", f"<b>{_e(p['confidence'])}</b> ({_e(p['verdict'])})"),
+             ("Status", f'<b>{STATUS[word]}</b>, <a href="#decision">decision</a>')]
+    screen = "<table>" + "".join(f"<tr><th>{label}</th><td>{value}</td></tr>" for label, value in first) + "</table>"
     sections = [
         ("Alerts in this incident",
          f"<p>Incident {grouping['number']} of {grouping['of']}, grouping: <b>{_e(grouping['status'])}</b>. "
@@ -197,11 +290,19 @@ def render(p):
              for h in p["similar_incidents"]])),
         *([("What changed", diff(winner))] if winner and winner["type"] == "change" else []),
         ("Proposed change: NOT APPLIED",
-         f"<p>{_e(change['description'])}</p><p>Risk: {_e(change['risk'])}</p><p>Validation:</p>"
-         + _list([_e(v) for v in change["validation_steps"]]) + f"<p>Rollback: {_e(change['rollback'])}</p>"),
-        ("Decision", '<p style="border:2px solid;padding:1em">pending: approve / reject</p>'
-                     f"<p>Report SHA-256: <code>{sha}</code></p><p>Record your decision from the project folder. "
-                     f"Nothing is applied either way.</p>{refused}{commands}"),
+         f"<p>{_e(change['description'])}</p><table>"
+         + "".join(f"<tr><th>{label}</th><td>{_e(change[key])}</td></tr>" for label, key in
+                   (("Type", "type"), ("Where", "target"), ("Now", "current_value"), ("Change to", "proposed_value"),
+                    ("Affects", "impact"), ("Risk", "risk"), ("Who", "owner_action")))
+         + f"</table><p>Patch:</p><pre>{_e(change['patch'])}</pre><p>Check it:</p>"
+         + _list([_e(v) for v in change["validation_steps"]]) + f"<p>Undo it: {_e(change['rollback'])}</p>"),
+        ("Measured impact of the revert", measured(p["measured_impact"])),
+        ("Review rounds", _list(
+            [f"Round {r['round']}, asked by {_e(r['asked_by'])}: {_e(r['question'])}<br>{_e(r['statement'])}<br>"
+             f"Before: {_e(r['verdict_before'])}, {_e(r['confidence_before'])}. After: {_e(r['verdict_after'])}, "
+             f"{_e(r['confidence_after'])}.<br>Records found: {cite(r['records_found']) or 'none'}<br>"
+             f"Sources checked: {_e(', '.join(r['sources_checked']) or 'none listed')}" for r in p["loops"]],
+            "no round has been sent back")),
     ]
     rows = "".join(f'<tr id="{anchor[r["id"]]}"><td>{_e(r["id"])}</td><td>{_e(r["source"])}</td>'
                    f'<td>{_e(r["component"])}</td><td>{_e(r["time"])}</td><td>{_e(r["text"])}</td></tr>'
@@ -209,24 +310,60 @@ def render(p):
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
             f"<title>{_e(p['incident'])}</title><style>body{{font-family:sans-serif;max-width:60em;margin:auto;padding:1em}}"
-            "td{border:1px solid #999;padding:4px;vertical-align:top;overflow-wrap:anywhere}"
-            "code{overflow-wrap:anywhere}pre{overflow-x:auto;border:1px solid #999;padding:8px}tr:target{outline:3px solid}</style></head><body>"
-            f"<h1>{_e(p['incident'])}</h1>" + "".join(f"<h2>{t}</h2>{body}" for t, body in sections)
-            + f"<h2>Evidence records</h2><table>{rows}</table></body></html>\n")
+            "td,th{border:1px solid #999;text-align:left;padding:4px;vertical-align:top;overflow-wrap:anywhere}"
+            "code{overflow-wrap:anywhere}pre{overflow-x:auto;border:1px solid #999;padding:8px}tr:target{outline:3px solid}th{white-space:nowrap}</style></head><body>"
+            f"<h1>{_e(p['incident'])}</h1>{screen}{banner}"
+            + "<details><summary><b>Details</b>: severity, causes, timeline, proposed change and measured impact</summary>"
+            + "".join(f"<h2>{t}</h2>{body}" for t, body in sections) + "</details>"
+            # the records stay open: every claim above links into them
+            + f'<h2 id="decision">Decision</h2>{ask}<h2>Evidence records</h2><table>{rows}</table></body></html>\n')
+
+
+def index(rows, out=OUT):
+    """out/index.html: one row per incident of a run_all.py run, each linking to its page."""
+    cells = ""
+    for r in rows:
+        name = f'<a href="{_e(r["link"])}">{_e(r["incident"])}</a>' if r["link"] else _e(r["incident"])
+        cells += "<tr>" + "".join(f"<td>{x}</td>" for x in (name, _e(r["verdict"]), _e(r["confidence"]),
+                                                            _e(r["severity"]), _e(r["note"]))) + "</tr>"
+    head = "".join(f"<th>{t}</th>" for t in ("incident", "verdict", "confidence", "severity", "note"))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(
+        '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
+        "<title>Incidents</title><style>body{font-family:sans-serif;max-width:60em;margin:auto;padding:1em}"
+        "td,th{border:1px solid #999;text-align:left;padding:4px}</style></head><body><h1>Incidents</h1>"
+        f"<table><tr>{head}</tr>{cells}</table><p>Nothing has been applied.</p></body></html>\n",
+        encoding="utf-8", newline="\n")
+    return out / "index.html"
 
 
 def write(incident, package, out=OUT):
-    """Write out/<incident>.json and .html; return the HTML path."""
+    """Write out/<incident>.json, .sha256 and .html; return the HTML path."""
     out.mkdir(parents=True, exist_ok=True)
     name = filename(incident)
-    (out / f"{name}.json").write_bytes(serialize(package))
-    (out / f"{name}.html").write_text(render(package), encoding="utf-8", newline="\n")
+    data = serialize(package)
+    (out / f"{name}.json").write_bytes(data)
+    (out / f"{name}.sha256").write_text(digest(data) + "\n", encoding="utf-8", newline="\n")
+    try:  # a re-run that writes the very same report keeps the status a person gave it
+        decided = json.loads((out / f"{name}.decision.json").read_bytes())
+        decided = decided if decided["report_sha256"] == digest(data) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        decided = None
+    (out / f"{name}.html").write_text(render(package, decided), encoding="utf-8", newline="\n")
     return out / f"{name}.html"
 
 
 def write_trace(incident, entries, traces=TRACES):
     """One masked JSON line per step."""
+    def clean(value):
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        return mask(value) if isinstance(value, str) else value
+
     traces.mkdir(parents=True, exist_ok=True)
-    lines = [json.dumps({k: mask(v) if isinstance(v, str) else v for k, v in e.items()}) for e in entries]
+    lines = [json.dumps(clean(e)) for e in entries]
     (traces / f"{filename(incident)}.jsonl").write_text("".join(x + "\n" for x in lines),
                                                         encoding="utf-8", newline="\n")

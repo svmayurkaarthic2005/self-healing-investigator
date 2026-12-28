@@ -1,0 +1,1 @@
+{"id": "chg-001", "time": "2026-12-23T16:30:00Z", "component": "export_invoices", "kind": "config", "summary": "Rename the job's schedule label", "object": "schedule_label", "old_file": null, "new_file": null, "event_id": "evt-1201"}

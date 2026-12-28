@@ -1,0 +1,2 @@
+{"id": "run-001", "time": "2026-12-22T23:00:00Z", "component": "archive_uploads", "status": "success", "rows": 310, "nulls": {}, "total": 310.0, "error": null, "inputs": ["uploads"], "code_version": "v1"}
+{"id": "run-002", "time": "2026-12-23T23:00:00Z", "component": "archive_uploads", "status": "failed", "rows": 0, "nulls": {}, "total": 0.0, "error": {"category": "other", "column": null, "text": "the caller lacks access to bucket parcel-archive"}, "inputs": ["uploads"], "code_version": "v1"}

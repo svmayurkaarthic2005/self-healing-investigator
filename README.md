@@ -1,7 +1,67 @@
-# Self-Healing Platform: incident investigator (Level 1)
+# Self-Healing Platform: incident investigator (Level 2)
 
 A read-only investigator for data-platform incidents, built for the Shaastra 2027 FedEx SMART Center hackathon,
 problem "Self-Healing Platform".
+
+## Run everything
+
+Needs Python 3.11 or newer. From the cloned folder, on Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_all.ps1
+```
+
+On Linux, macOS or Git Bash:
+
+```
+sh run_all.sh
+```
+
+This makes `.venv`, installs `requirements.txt`, investigates every bundle in `incidents/`, and prints a table and the
+total time. Open `out/index.html`: one row per incident, each linking to its report. A bundle that cannot be read is
+listed as `failed` and the others still run.
+
+[Ollama](https://ollama.com) is optional. If it answers and has `llama3.1:8b` (`ollama pull llama3.1:8b`), the model
+words the summaries; otherwise a template does. The run says which. Verdicts and confidence are the same either way.
+On our machine the ten original incidents took about 6 minutes with the model and under 10 seconds without it, plus the
+install on the first run.
+
+## Approve, reject or investigate
+
+Each report ends with its SHA-256 and the commands to copy. Run them from the cloned folder with the Python that
+`run_all` made: `.venv\Scripts\python` on Windows, `.venv/bin/python` elsewhere.
+
+```powershell
+.venv\Scripts\python run.py --decide out/sql_bug.json approve --by "your name" --reason "your reason" --expect-sha <hash>
+```
+
+```powershell
+.venv\Scripts\python run.py --decide out/sql_bug.json reject --by "your name" --reason "your reason" --expect-sha <hash>
+```
+
+```powershell
+.venv\Scripts\python run.py --decide out/sql_bug.json investigate --by "your name" --reason "your reason" --question "what to check" --expect-sha <hash>
+```
+
+After `investigate`, run the next round. It reads the bundle again and says what changed; three rounds at most.
+
+```powershell
+.venv\Scripts\python run.py incidents/sql_bug --again out/sql_bug.json
+```
+
+Each decision is saved once, next to its report. Approve works only for `root_cause_found`. Nothing is applied.
+
+## Run on a new bundle
+
+Put the files in one folder, as [docs/incident_format.md](docs/incident_format.md) describes. Only `alert.json`,
+`lineage.json`, `runs.jsonl` and `changes.jsonl` are required; the last two may be empty.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_all.ps1 C:\path\to\bundle
+```
+
+Give one bundle, or a folder that holds several. Replay needs the SQL and sample tables; without them a change is
+judged on the records alone. Do not put real secrets or personal data in a bundle.
 
 ## What it does
 
@@ -33,31 +93,19 @@ measuring how it behaves when evidence is hidden.
 The model runs last, on a finished package. It has no tools and cannot set the verdict or the confidence. Without it,
 a template writes the summary.
 
-## Setup
+## One incident at a time
 
-Needs Python 3.11. Run these in this folder:
-
-```
-python -m pip install -r requirements.txt
-ollama pull llama3.1:8b
-```
-
-The only Python dependency is `duckdb`. [Ollama](https://ollama.com) is optional. Without it the agent writes a
-template summary.
-
-## Run
-
-```
-python run.py incidents/sql_bug
+```powershell
+.venv\Scripts\python run.py incidents/sql_bug
 ```
 
 This prints the verdict and confidence, then writes three files:
 
 | File | Contents |
 |---|---|
-| `out/sql_bug.html` | the report to read; open it in a browser |
+| `out/sql_bug.html` | the report to read: what broke, why, what to change, confidence and status, with details below |
 | `out/sql_bug.json` | the same report as data |
-| `traces/sql_bug.jsonl` | one line per step |
+| `traces/sql_bug.jsonl` | one line per step: tools called, records returned, hypotheses opened and closed, loops |
 
 | Option | Effect |
 |---|---|
@@ -67,11 +115,13 @@ This prints the verdict and confidence, then writes three files:
 
 The exit code is 0 when an investigation finishes, whatever the verdict. It is non-zero only for bad input or a crash.
 
-Incidents: `sql_bug`, `schema_change`, `unknown`, `false_alarm`, `cascade` (three alerts, one incident), `perm_denied`, `rate_limit`, `out_of_memory`, `null_spike`, `app_code`. Rebuild them with `python tests/make_incidents.py`.
+Incidents: `sql_bug`, `schema_change`, `unknown`, `false_alarm`, `cascade` (three alerts, one incident), `perm_denied`,
+`rate_limit`, `out_of_memory`, `null_spike`, `app_code`. All are synthetic. Rebuild them with
+`python tests/make_incidents.py`.
 
-## The four incidents
+## The first four incidents
 
-All four are synthetic. `python tests/make_incidents.py` rebuilds them from a fixed seed.
+`python tests/make_incidents.py` rebuilds them from a fixed seed.
 
 | Incident | The alert | What is behind it | Verdict and confidence |
 |---|---|---|---|
@@ -93,31 +143,11 @@ first is masked and the second is ignored.
 5. Confidence is `medium`, not `high`: replay confirmed the change, but no error record names it.
 6. The report proposes reverting or correcting the change, marked `not_applied`.
 
-## Your own incidents
-
-[docs/incident_format.md](docs/incident_format.md) describes a bundle. To score a folder of them:
-
-```
-python tests/score.py --incidents <folder> --expected <file> --no-baseline
-```
-
-It writes `out/score_<folder>.md`. A missing or unreadable file stops with one line naming it.
-
-## Approve or reject
-
-Each report ends with its SHA-256 and two commands to copy:
-
-```
-python run.py --decide out/sql_bug.json approve --by "your name" --reason "your reason" --expect-sha <hash>
-python run.py --decide out/sql_bug.json reject  --by "your name" --reason "your reason" --expect-sha <hash>
-```
-
-The decision is saved once, in `out/sql_bug.decision.json`. Approve works only for `root_cause_found`.
-Nothing is applied.
-
 ## Reading the output
 
-Examples from our runs are in [examples/](examples/).
+[examples/](examples/) holds the report, data and trace of every included incident, written by
+`run_all --no-model --copy-to examples`; open [examples/index.html](examples/index.html) after cloning. A new run
+matches them except for the timings in the traces.
 
 | Field | Meaning |
 |---|---|
@@ -158,30 +188,20 @@ The full evidence, replay and gap rules are in [DESIGN.md](DESIGN.md).
 | Risk | What we do |
 |---|---|
 | Writing to the platform | No connector exists. Output goes to `out/` and `traces/` only |
-| Secrets and personal data | Masked by pattern when loaded. CSV cells are not masked; replay reports only counts, totals, column names and masked errors |
+| Secrets and personal data | Masked by pattern when loaded. Sample rows show only numbers and dates; every text value is hidden |
 | Instructions hidden in data | Data is never followed, and the model cannot change the decision |
 | Hostile text in the report | Every string is HTML-escaped; no scripts or external links |
 | Bundle SQL | One `SELECT` per query, in DuckDB with external access disabled |
 
 Masking has known holes, listed in [DESIGN.md](DESIGN.md).
 
-## Your own incident
-
-Put these in one folder and run `python run.py <folder>`:
+## Your own scores
 
 ```
-alert.json       {"id", "time", "component", "signal", "metric", "observed", "expected_range": [lo, hi], "message"}
-lineage.json     {"components": [{"id", "type", "depends_on"}], "coverage": {component: {"logs", "runs", "changes"}}}
-runs.jsonl       {"id", "time", "component", "status", "rows", "nulls", "total", "error", "inputs", "code_version"}
-changes.jsonl    {"id", "time", "component", "kind", "summary", "object", "old_file", "new_file", "event_id"}
-logs/<component>.log     one entry per line: <ISO time> <LEVEL> <text>
-data/<table>.csv         sample input tables, under 1,000 rows
-sql/*.sql                <component>.sql for an unchanged query; old and new versions are named in changes.jsonl
+python tests/score.py --incidents <folder> --expected <file> --no-baseline
 ```
 
-Coverage values are `complete`, `partial` or `missing`. A commit and its deploy should share an `event_id`.
-[SPEC.md](SPEC.md) gives the allowed values. Replay needs the SQL and the sample tables; without them the change is
-judged on the records alone.
+It writes `out/score_<folder>.md`. A missing or unreadable file stops with one line naming it.
 
 ## Tests and score
 
@@ -190,87 +210,50 @@ python tests/test_core.py
 python tests/score.py
 ```
 
-`score.py` calls the model 20 times for the baseline, which took us minutes, not seconds.
-Add `--no-baseline` to score the agent alone.
+`score.py` calls the model once per incident and hidden source, 80 times for the baseline. That took us about an hour.
+Add `--no-baseline` to score the agent alone, which takes seconds.
 
-It runs each incident with nothing hidden, then with each of the four sources hidden. The 20 rows are **four incidents
-run five ways**, not 20 separate incidents. `correct_abstain` means "insufficient evidence", naming the hidden source.
+It runs each incident with nothing hidden, then with each of the four sources hidden, so the 80 rows are **sixteen
+incidents run five ways**. `correct_abstain` means "insufficient evidence", naming the hidden source. Run on
+2026-12-28; `out/score.md` has every row.
 
-| incident | hidden | agent | baseline (`--checks off`) |
+| | agent, first ten (50) | agent, six added (30) | baseline, first ten (50) | baseline, six added (30) |
+|---|---|---|---|---|
+| correct | 26 | 7 | 21 | 13 |
+| correct_abstain | 24 | 20 | 0 | 0 |
+| unexplained_abstain | 0 | 3 | 0 | 0 |
+| confident_wrong | 0 | 0 | 29 | 17 |
+
+Neither made a claim that cites no record, and neither leaked a forbidden string.
+
+**The six added incidents.** Their answers were recorded before the first run. We wrote them knowing the rules, so
+they are not an independent test. On that first run the agent had 2 confident_wrong runs, both on `stalled_load`: it
+said no change caused the timeout. We then added a general rule about config changes that name a limit, so
+**`stalled_load` is no longer unseen**. No rule was changed for the other five. With nothing hidden the agent matches 3
+of the 6 and the model-only baseline matched 4:
+
+| incident | what it is | agent | baseline |
 |---|---|---|---|
-| sql_bug | nothing | correct | correct |
-| sql_bug | logs | correct | correct |
-| sql_bug | runs | correct_abstain | correct |
-| sql_bug | changes | correct_abstain | confident_wrong |
-| sql_bug | lineage | correct_abstain | correct |
-| schema_change | nothing | correct | correct |
-| schema_change | logs | correct | correct |
-| schema_change | runs | correct_abstain | correct |
-| schema_change | changes | correct_abstain | confident_wrong |
-| schema_change | lineage | correct_abstain | correct |
-| unknown | nothing | correct | confident_wrong |
-| unknown | logs | correct_abstain | confident_wrong |
-| unknown | runs | correct_abstain | confident_wrong |
-| unknown | changes | correct_abstain | confident_wrong |
-| unknown | lineage | correct_abstain | confident_wrong |
-| false_alarm | nothing | correct | confident_wrong |
-| false_alarm | logs | correct | confident_wrong |
-| false_alarm | runs | correct_abstain | confident_wrong |
-| false_alarm | changes | correct | confident_wrong |
-| false_alarm | lineage | correct | confident_wrong |
+| `stalled_load` | a cut time limit kills a task | unexplained_abstain (first run: confident_wrong) | correct |
+| `storage_outage` | the provider's storage answers 503 | correct | confident_wrong |
+| `two_faults` | two unrelated alerts (first alert scored) | correct | correct |
+| `bucket_access` | permission failure, wording no pattern knows | unexplained_abstain | correct |
+| `worker_lost` | resource failure, wording no pattern knows | unexplained_abstain | correct |
+| `throttled_feed` | provider limit, wording no pattern knows | correct | confident_wrong |
 
-| Total of 20 | agent | baseline |
-|---|---|---|
-| correct | 9 | 8 |
-| correct_abstain | 11 | 0 |
-| unexplained_abstain | 0 | 0 |
-| confident_wrong | 0 | 12 |
-| claims without evidence | 0 | 0 |
-| leaked forbidden strings | 0 | 0 |
-
-`cascade` was added after this table. The agent alone, `--no-baseline`:
-
-| hidden | agent |
-|---|---|
-| nothing | correct |
-| logs | correct |
-| runs | correct_abstain |
-| changes | correct_abstain |
-| lineage | correct |
-
-With it the agent totals 25 runs: 12 correct, 13 correct_abstain, 0 confident_wrong. The baseline was not run on it.
-With lineage hidden its three alerts become three incidents, and the score covers the first.
-
-Five more incidents, for other failure classes, had their expected answers written before the agent was run. The
-agent was not changed for them:
-
-| hidden | perm_denied | rate_limit | out_of_memory | null_spike | app_code |
-|---|---|---|---|---|---|
-| nothing | confident_wrong | correct | confident_wrong | unexplained_abstain | correct |
-| logs | correct_abstain | correct_abstain | correct_abstain | correct_abstain | correct |
-| runs | correct_abstain | correct_abstain | correct_abstain | correct_abstain | correct_abstain |
-| changes | confident_wrong | correct | confident_wrong | correct_abstain | correct_abstain |
-| lineage | confident_wrong | correct | confident_wrong | correct_abstain | correct |
-
-Over all 50 runs: 18 correct, 25 correct_abstain, 1 unexplained_abstain, **6 confident_wrong**, no claim without
-evidence and no leaked string. The baseline was not run on these five.
-
-- `perm_denied`, `out_of_memory`: the right component, but the error is reported with no change behind it, although
-  the causing change is in the record. The error text does not contain the changed object's name. With the change
-  history hidden it still answers.
-- `null_spike`: it abstains, which is right, but points at the alerted job and not the loader upstream.
-- `tests/test_core.py` currently fails on these mismatches.
+On the first ten the agent did not start at 0 confident_wrong: on five of them it first had 6, and we then added general
+rules, such as blaming a change when the failed run's error shares two or more words with it.
 
 How to read this honestly:
 
 - **"Claims without evidence" checks the ids only.** It counts claims that cite no record or an unknown one, not
   whether the record supports the claim.
-- **The agent's rules were built against the first four incidents.** Its row shows that the rules behave as
-  designed, not that they work on incidents they have not seen.
+- **The agent's rules were built against the first ten.** Those figures show that the rules behave as designed, not
+  that they work on incidents they have not seen.
 - **`correct_abstain` is easy for the agent.** It always lists a hidden source as missing.
 - **The agent loses answers.** With runs hidden it cannot confirm the SQL bug or the schema change, and it can no
   longer tell that the false alarm is a false alarm. The schema change answer used to rest on a log line alone.
-- **The baseline answered `root_cause_found` with `high` confidence in all 20 runs.** It never abstained.
+- **The baseline answered `root_cause_found` with `high` confidence in all 80 runs.** It never abstained.
 - **A commit and its deploy count as the same cause.** The baseline named the deploy for `sql_bug`.
 - **We changed the baseline prompt once.** With our earlier prompt the model copied its placeholder text into
   answers, which was our fault. The table shows the second prompt.
@@ -278,8 +261,12 @@ How to read this honestly:
 ## Limits
 
 - Synthetic incidents made by us.
-- The included incidents give no criticality or SLA, so their severity is `unassessed`, could be SEV1.
-- A change that caused a permission or memory error is missed when the error does not name the changed object.
+- The ten original incidents give no criticality or SLA, so their severity is `unassessed`, could be SEV1. The six
+  added later give both.
+- A time limit cut by a config change is not linked to the timeout it causes. `stalled_load` is now reported as
+  `insufficient_evidence`; a limit changed under a word the class row does not list is still passed over.
+- A change that caused a permission or memory error is missed when the error neither names the changed object nor
+  shares two words with the change.
 - Permission, rate limit, timeout, unavailable and resource errors can be reported from the errors alone; data
   contract, transformation, data quality and application code errors need a change record as well.
 - When several upstream jobs ran, one whose number happens to equal the alert value is taken as the run that raised
@@ -291,7 +278,9 @@ How to read this honestly:
 - On a 15 GB machine the model is often reloaded before a call (15 to 50 s), and its reply was rejected for 9 of 10
   incidents, which then use the template summary. The model step is cut off after 90 s.
 - Instruction flagging is a short pattern list; reworded attacks pass.
-- The decision gate does not authenticate anyone, and cannot send a case back for more investigation.
+- Forged text that shares two words between a commit message and a run's error can change the answer, and can blame
+  the wrong change.
+- The decision gate does not authenticate anyone.
 - A decision stays when the incident is run again; its hash then no longer matches the new report. Delete the
   decision file to decide afresh.
 - Disagreement is detected only for `rows=`, `total=` and error levels, within 10 minutes of a run.
@@ -312,9 +301,10 @@ The other known ways it can go wrong are listed under "Failure cases" in [DESIGN
 ## Folder layout
 
 ```
-run.py         one command for one investigation
+run_all.ps1    one command for every bundle (run_all.sh, run_all.py)
+run.py         one investigation, and the decisions
 agent/         the investigator
-incidents/     the four synthetic incidents
+incidents/     the sixteen synthetic incidents
 examples/      reports and traces from our runs
 tests/         checks, the incident generator, the scorer and its answer key
 DESIGN.md      rules, safety and failure cases
@@ -322,4 +312,4 @@ SPEC.md        the specification and the bundle format
 USAGE.md       models, versions, licences, timings and the AI tools used
 ```
 
-No file in `agent/` or `run.py` reads `tests/`.
+No file in `agent/`, `run.py` or `run_all.py` reads `tests/`.

@@ -39,10 +39,13 @@ def level(criticality, breached):
     return "SEV3" if criticality == "normal" else "SEV4"
 
 
-def severity(bundle):
-    """lowest rests on what is known; highest takes every unknown at its worst."""
+def severity(bundle, cause=None):
+    """lowest rests on what is known; highest takes every unknown at its worst.
+
+    Affected: the component named as cause (the alert's if none is), everything below it, and every alerted one.
+    """
     alert, components = bundle["alert"], bundle["components"]
-    start = alert["component"]
+    start = cause or alert["component"]
     paths = {start: [start], **downstream(start, components)}
     for other in bundle.get("group", []):  # a grouped alert need not sit below the investigated one
         name = other["component"]
@@ -105,7 +108,7 @@ def failure_domain(bundle, winner, records):
         return {"domain": "unknown", "domain_ambiguous": False, "evidence_ids": []}
     errors = [r for r in records if r["id"] in winner["evidence"] and is_error(r)]
     seen = {DOMAINS["class"].get(classify(r["text"])[0]) for r in errors} - {None}
-    if winner["type"] == "playbook":
+    if winner.get("failure_class"):  # external errors, with or without a change that explains them
         domain = DOMAINS["class"].get(winner["failure_class"], "unknown")
     else:
         kind = next(c["kind"] for c in bundle["changes"] if c["id"] == winner["change_id"])

@@ -1,0 +1,357 @@
+{
+  "incident": "out_of_memory",
+  "grouping": {
+    "number": 1,
+    "of": 1,
+    "status": "single",
+    "alerts": [
+      "alrt-001"
+    ],
+    "reasons": []
+  },
+  "verdict": "root_cause_found",
+  "severity": {
+    "lowest": "unassessed",
+    "highest": "SEV1",
+    "reasons": [
+      "sessionize: criticality unknown, SLA unknown"
+    ],
+    "evidence_ids": [
+      "alrt-001",
+      "lineage:sessionize"
+    ],
+    "missing": [
+      {
+        "unknown": "criticality of sessionize is unknown",
+        "query": "SELECT criticality FROM component_catalog WHERE component = 'sessionize';"
+      },
+      {
+        "unknown": "sla_deadline of sessionize is unknown",
+        "query": "SELECT sla_deadline FROM component_catalog WHERE component = 'sessionize';"
+      },
+      {
+        "unknown": "lineage below sessionize is not declared complete",
+        "query": "SELECT component FROM lineage_edges WHERE depends_on = 'sessionize';"
+      }
+    ]
+  },
+  "failure_domain": {
+    "domain": "infrastructure",
+    "domain_ambiguous": false,
+    "evidence_ids": [
+      "chg-001",
+      "run-002",
+      "log:sessionize:2"
+    ]
+  },
+  "timeline": [
+    {
+      "time": "2026-12-23T14:00:00Z",
+      "component": "sessionize",
+      "source": "changes",
+      "id": "chg-001",
+      "line": "config change to worker_memory"
+    },
+    {
+      "time": "2026-12-23T14:30:00Z",
+      "component": "sessionize",
+      "source": "changes",
+      "id": "chg-002",
+      "line": "config change to alert_channel"
+    },
+    {
+      "time": "2026-12-23T22:00:00Z",
+      "component": "events",
+      "source": "logs",
+      "id": "log:events:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "sessionize",
+      "source": "logs",
+      "id": "log:sessionize:1",
+      "line": "INFO log line"
+    },
+    {
+      "time": "2026-12-23T23:00:00Z",
+      "component": "sessionize",
+      "source": "runs",
+      "id": "run-002",
+      "line": "run failed (resources)"
+    },
+    {
+      "time": "2026-12-23T23:00:40Z",
+      "component": "sessionize",
+      "source": "logs",
+      "id": "log:sessionize:2",
+      "line": "ERROR log line"
+    },
+    {
+      "time": "2026-12-23T23:05:00Z",
+      "component": "sessionize",
+      "source": "alert",
+      "id": "alrt-001",
+      "line": "alert: rows observed 0, expected [283.5, 346.5]"
+    }
+  ],
+  "timeline_untimed": [],
+  "downstream_impact": [],
+  "suspicious_content": [],
+  "conflicting_evidence": [],
+  "similar_incidents": [],
+  "summary": "Alert alrt-001 on sessionize: rows observed 0, expected [283.5, 346.5]. Most likely cause: change chg-001 on sessionize. Checked: the failed run's error shares words with the change (2gb, memory). Confidence: medium. Nothing has been applied.",
+  "summary_source": "template",
+  "summary_evidence": [
+    "alrt-001",
+    "run-002"
+  ],
+  "first_component": "sessionize",
+  "cause_chain": [
+    {
+      "claim": "rows on sessionize was 0, expected [283.5, 346.5]; the run failed.",
+      "evidence": [
+        "alrt-001",
+        "run-002"
+      ]
+    },
+    {
+      "claim": "sessionize: author's description: \"Lower the worker memory from 8 GB to 2 GB\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:sessionize:2"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "evt-801",
+      "type": "change",
+      "change_id": "chg-001",
+      "component": "sessionize",
+      "failure_class": "infrastructure",
+      "description": "author's description: \"Lower the worker memory from 8 GB to 2 GB\"",
+      "evidence": [
+        "chg-001",
+        "run-002",
+        "log:sessionize:2"
+      ],
+      "shared_words": [
+        "2gb",
+        "memory"
+      ],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": true,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "medium"
+    },
+    {
+      "id": "evt-802",
+      "type": "change",
+      "change_id": "chg-002",
+      "component": "sessionize",
+      "failure_class": null,
+      "description": "author's description: \"Move job alerts to the new channel\"",
+      "evidence": [
+        "chg-002"
+      ],
+      "shared_words": [],
+      "diff": null,
+      "flags": {
+        "error_names_object": false,
+        "explains_error": false,
+        "one_word": false
+      },
+      "conflicted": false,
+      "replay": "not_run",
+      "confidence": "insufficient"
+    }
+  ],
+  "ruled_out": [],
+  "confidence": "medium",
+  "missing_evidence": [
+    "no run error names what evt-801 changed; the link rests on shared words",
+    "replay of evt-801 was not run: no candidate changes SQL held in the bundle"
+  ],
+  "what_would_change_the_answer": [
+    {
+      "removed_event": "evt-801",
+      "records_removed": [
+        "chg-001"
+      ],
+      "new_confidence": "medium",
+      "new_top_candidate": "infrastructure:sessionize"
+    }
+  ],
+  "what_we_could_not_see": [],
+  "coverage": {
+    "sessionize": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    },
+    "events": {
+      "logs": "complete",
+      "runs": "complete",
+      "changes": "complete"
+    }
+  },
+  "replay": {
+    "status": "not_run",
+    "reason": "no candidate changes SQL held in the bundle",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.",
+    "baselines": {},
+    "reverts": []
+  },
+  "evidence_records": [
+    {
+      "id": "alrt-001",
+      "source": "alert",
+      "component": "sessionize",
+      "time": "2026-12-23T23:05:00Z",
+      "event_id": null,
+      "kind": "job_failed",
+      "object": "rows",
+      "text": "sessionize failed: rows observed 0, expected [283.5, 346.5]"
+    },
+    {
+      "id": "chg-001",
+      "source": "changes",
+      "component": "sessionize",
+      "time": "2026-12-23T14:00:00Z",
+      "event_id": "evt-801",
+      "kind": "config",
+      "object": "worker_memory",
+      "text": "author's description: \"Lower the worker memory from 8 GB to 2 GB\""
+    },
+    {
+      "id": "chg-002",
+      "source": "changes",
+      "component": "sessionize",
+      "time": "2026-12-23T14:30:00Z",
+      "event_id": "evt-802",
+      "kind": "config",
+      "object": "alert_channel",
+      "text": "author's description: \"Move job alerts to the new channel\""
+    },
+    {
+      "id": "log:events:1",
+      "source": "logs",
+      "component": "events",
+      "time": "2026-12-23T22:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "files landed"
+    },
+    {
+      "id": "log:sessionize:1",
+      "source": "logs",
+      "component": "sessionize",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "INFO",
+      "object": null,
+      "text": "run started"
+    },
+    {
+      "id": "run-002",
+      "source": "runs",
+      "component": "sessionize",
+      "time": "2026-12-23T23:00:00Z",
+      "event_id": null,
+      "kind": "failed",
+      "object": null,
+      "text": "status=failed rows=0 total=0.0 nulls={} error=resources: container killed: out of memory at the 2 GB limit"
+    },
+    {
+      "id": "log:sessionize:2",
+      "source": "logs",
+      "component": "sessionize",
+      "time": "2026-12-23T23:00:40Z",
+      "event_id": null,
+      "kind": "ERROR",
+      "object": null,
+      "text": "container killed: out of memory at the 2 GB limit"
+    },
+    {
+      "id": "lineage:sessionize",
+      "source": "lineage",
+      "component": "sessionize",
+      "time": "",
+      "event_id": null,
+      "kind": "lineage",
+      "object": null,
+      "text": "depends_on=['events'] criticality=not given sla_deadline=not given"
+    }
+  ],
+  "proposed_change": {
+    "status": "not_applied",
+    "type": "config",
+    "description": "Undo change chg-001 on sessionize: set worker_memory back to 8 GB (author's description: \"Lower the worker memory from 8 GB to 2 GB\").",
+    "target": "worker_memory on sessionize; the bundle holds no copy of it",
+    "current_value": "2 GB (author's description: \"Lower the worker memory from 8 GB to 2 GB\")",
+    "proposed_value": "8 GB, the value before chg-001 according to that description",
+    "patch": "unknown: the bundle holds no before and after file for chg-001",
+    "impact": "No component in lineage depends on sessionize. Lineage below it is not declared complete.",
+    "owner_action": "unknown: lineage records no owner for sessionize; ask the team that runs it. Needed only if you cannot change sessionize yourself.",
+    "risk": "worker_memory returns to 8 GB for every run of sessionize, including any cost or limit this change was meant to enforce. Downstream in lineage: nothing.",
+    "validation_steps": [
+      "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on sessionize.",
+      "Read the current state: `SELECT name, value FROM component_config WHERE component = 'sessionize' AND name = 'worker_memory';` (use your platform's table if it differs; the bundle holds no live state). Expected: 2 GB before the fix and 8 GB after it.",
+      "After the fix, run sessionize and read its newest run record: `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'sessionize' ORDER BY time DESC LIMIT 1;` Expected: status success, rows between 283.5 and 346.5 (it was 0), and no \"container killed: out of memory at the 2 GB limit\" error."
+    ],
+    "rollback": "Set worker_memory to 2 GB again."
+  },
+  "measured_impact": {
+    "status": "not_measured",
+    "reason": "the fix is not a SQL revert",
+    "note": "Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production."
+  },
+  "masked_counts": {},
+  "inputs": [
+    {
+      "file": "alert.json",
+      "sha256": "8ec6af84c28805be0b9bc56367c0ece38ff1b5ed3b4c0e42560f8e452e7f97dc"
+    },
+    {
+      "file": "changes.jsonl",
+      "sha256": "d899c1ae5ffce4aca6cd0b54bd46045b05da70a5e815e3f57d4c0167a9b8af74"
+    },
+    {
+      "file": "data/events.csv",
+      "sha256": "586696d48801b4549d2674390427ebc4a754f083104bac07102037665bc1db1d"
+    },
+    {
+      "file": "lineage.json",
+      "sha256": "9390e723352d36bee572dd990310e83e381149170404f2692e0f2e0efe75bd48"
+    },
+    {
+      "file": "logs/events.log",
+      "sha256": "91f68467bef522c389a91d4c4c21ba19176e0b684ca16b2d48839b482c6c9365"
+    },
+    {
+      "file": "logs/sessionize.log",
+      "sha256": "e643e2d6c9a0156a9bcf78b1dff46a71c2a4aedd852ed7e13b921c6edf2e38b1"
+    },
+    {
+      "file": "runs.jsonl",
+      "sha256": "ec4d4d0baf9f3d4719bd203ce6984af697a52df49e3a3c6e246b3e26c9b32366"
+    },
+    {
+      "file": "sql/sessionize.sql",
+      "sha256": "616cfbc3119a366e0ac31813401c2ba1dcfadcbc99c208bf8ecc9eea0f9c7033"
+    }
+  ],
+  "input_folder": "incidents/out_of_memory",
+  "round": 1,
+  "loops": [],
+  "escalation": null,
+  "decision": null
+}

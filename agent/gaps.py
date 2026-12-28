@@ -27,9 +27,16 @@ def gaps(coverage, ranked, why_no_replay=None):
     else:
         top = ranked[0]
         if not top["flags"]["error_names_object"]:
-            missing.append(f"no run error names what {top['id']} changed")
+            missing.append(f"no run error names what {top['id']} changed"
+                           + ("; the link rests on shared words" if top["flags"].get("explains_error") else ""))
         if top["replay"] == "not_run":
             missing.append(f"replay of {top['id']} was not run: {why_no_replay or 'no SQL to revert'}")
+    missing += [f"something that confirms or rules out {c['change_id']}: it shares only one word "
+                f"({c['shared_words'][0]}) with the failed run's error"
+                for c in ranked if c["flags"].get("one_word") and c["confidence"] == "insufficient"]
+    missing += [f"something that confirms or rules out {i}: it changed a limit in the configuration of {c['component']} "
+                f"before this {c['failure_class']} error, and no wording links the two"
+                for c in ranked for i in c["flags"].get("beside_limit", [])]
     if len(ranked) > 1 and ranked[0]["confidence"] == ranked[1]["confidence"] != "insufficient":
         missing.append(f"something to separate {ranked[0]['id']} from {ranked[1]['id']}")
     return missing
@@ -81,7 +88,7 @@ def outcome(bundle, coverage, result, component, source, case):
             sim["text"] = f"an error naming what {changes[0]['id']} changed"
             changes[0]["flags"]["error_names_object"] = True
         else:  # an error with no change to pin it on
-            sim["text"] = "a relevant error with no change record"
+            sim["text"] = "a relevant error that no change explains"
             found.append({"id": sim["id"], "type": "playbook", "component": component, "evidence": [sim["id"]],
                           "flags": {"error_names_object": False}})
 

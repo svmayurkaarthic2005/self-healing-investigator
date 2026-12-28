@@ -2266,6 +2266,14 @@ def check_web():
             assert call("/api/decide", sent, token)[0] == 200
             done = json.loads(call("/api/again", {"report": "unknown", "model": False}, token)[1])
             assert done["reports"] == ["unknown.r2"]
+
+            # the page must say what an investigation ran without, and why a model's words were dropped
+            written = json.loads(call("/api/run", {**run, "hide": "lineage"}, token)[1])["reports"][0]
+            report = json.loads(call(f"/api/report/{written}")[1])
+            assert report["unavailable"] == ["lineage"] and report["model_note"] is None, report
+            with open(tmp / f"traces/{written}.jsonl", "a", encoding="utf-8") as trace:
+                trace.write(json.dumps({"step": "model", "fallback": "Ollama not reachable"}) + "\n")
+            assert json.loads(call(f"/api/report/{written}")[1])["model_note"] == "Ollama not reachable"
         finally:
             server.kill()
             server.wait()

@@ -70,7 +70,7 @@ Each decision is saved once, next to its report. Approve works only for `root_ca
 .venv/bin/python web.py              Linux and macOS, after run_all.sh
 ```
 
-Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/`, investigates one, draws what sits downstream of the fault, links each cited record into
+Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/`, investigates one, draws what sits downstream of the fault, lets you download the report, links each cited record into
 the report, and records approve, reject, investigate and further rounds. Every action is a `run.py` command, so the
 rules and the approval gate are the same as in the terminal. It listens on this machine only, and refuses requests
 that do not come from its own page. It does not check who you are.

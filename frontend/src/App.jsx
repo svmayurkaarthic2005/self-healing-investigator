@@ -10,7 +10,7 @@ const severity = ({ lowest, highest }) =>
   lowest === highest ? lowest : lowest === 'unassessed' ? `unassessed, could be ${highest}` : `${lowest} to ${highest}`
 
 // one column per step downstream, with a line from each box to the one that feeds it
-function Graph({ nodes, found }) {
+function Graph({ nodes, found, blind }) {
   const word = { origin: found ? 'fault starts here' : 'start, cause not confirmed',
                  observed: 'failure seen', possible: 'may be affected' }
   const rows = {}
@@ -43,7 +43,9 @@ function Graph({ nodes, found }) {
           ))}
         </svg>
       </div>
-      {nodes.length === 1 && <p className="small">Nothing depends on it downstream.</p>}
+      {/* without lineage an empty list means "not known", not "nothing" */}
+      {blind ? <p className="small">Lineage was not available, so what depends on it is unknown.</p>
+        : nodes.length === 1 && <p className="small">Nothing depends on it downstream.</p>}
     </section>
   )
 }
@@ -65,7 +67,11 @@ export default function App() {
   }
 
   useEffect(() => {
-    refresh().catch(() => setNotice({ bad: true, text: 'The server did not answer. Is web.py running?' }))
+    const load = () => refresh().catch(() => setNotice({ bad: true, text: 'The server did not answer. Is web.py running?' }))
+    load()
+    // runs made in a terminal, and newly added incidents, appear when you come back to the tab
+    window.addEventListener('focus', load)
+    return () => window.removeEventListener('focus', load)
   }, [])
 
   // every action is one command on the server; what it printed, refusals included, is shown as it is
@@ -118,8 +124,8 @@ export default function App() {
   return (
     <div className="page">
       <header>
-        <p>READ-ONLY · NO PLATFORM WRITES · FIXES ARE NEVER APPLIED</p>
         <h1>Incident investigator</h1>
+        <p>Read-only. Nothing is written to the platform and no fix is applied.</p>
       </header>
 
       <nav aria-label="Incidents">
@@ -141,21 +147,28 @@ export default function App() {
       <main>
         <section className="bar">
           <strong>{current}</strong>
-          <label>
-            <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
-            {state.groq ? 'Groq words the summary (records leave this machine)' : 'Local model words the summary'}
-          </label>
-          <label>
-            Hide evidence
-            <select value={hide} onChange={(e) => setHide(e.target.value)}>
-              <option value="">nothing</option>
-              {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
+          {report && (
+            <a className="button" href={`/reports/${report.name}.html`} download={`${report.name}.html`}>
+              Download report
+            </a>
+          )}
           <button className="primary" disabled={!!busy}
                   onClick={() => act('Investigating', '/api/run', { incident: current, model, hide })}>
             Investigate
           </button>
+          <div className="options">
+            <label>
+              <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
+              {state.groq ? 'Groq words the summary (records leave this machine)' : 'Local model words the summary'}
+            </label>
+            <label>
+              Hide evidence
+              <select value={hide} onChange={(e) => setHide(e.target.value)}>
+                <option value="">nothing</option>
+                {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+          </div>
         </section>
 
         {busy && <p className="notice">{busy}… {model && 'with the model this can take a minute.'}</p>}
@@ -175,29 +188,32 @@ export default function App() {
 
         {report && (
           <>
-            <section className={report.verdict === 'false_alarm' ? 'alert calm' : 'alert'}>
-              <strong>
-                <span aria-hidden="true">⚠ </span>{report.verdict === 'false_alarm' ? 'The alert' : 'What broke'}
-              </strong>
-              <code>{report.alert.component}</code>: {report.alert.text}
+            <section className={`summary ${report.verdict}`}>
+              <p className="verdict">
+                <span aria-hidden="true">{ICON[report.verdict]} </span>{VERDICT[report.verdict]}
+              </p>
+              <p className="what">
+                <code>{report.alert.component}</code>: {report.alert.text}
+              </p>
+              {report.unavailable.length > 0 && (
+                <p className="gap">Investigated without complete evidence. Missing: {report.unavailable.join(', ')}.</p>
+              )}
+              <dl>
+                <div><dt>Confidence</dt><dd>{report.confidence}</dd><small>set by code rules, not the model</small></div>
+                <div><dt>Severity</dt><dd>{severity(report.severity)}</dd></div>
+                <div>
+                  <dt>Decision</dt>
+                  <dd className={report.decision ? '' : 'waiting'}>{report.status}</dd>
+                  <small>{report.decision ? 'recorded, nothing applied' : 'waiting for a person'}</small>
+                </div>
+                <div><dt>Round</dt><dd>{report.round} of 3</dd></div>
+              </dl>
             </section>
 
-            <dl className="status">
-              <div><dt>Verdict</dt><dd className={report.verdict}>{VERDICT[report.verdict]}</dd></div>
-              <div><dt>Confidence</dt><dd>{report.confidence}</dd><small>set by code rules, not the model</small></div>
-              <div>
-                <dt>Severity</dt>
-                <dd>{severity(report.severity)}</dd>
-              </div>
-              <div>
-                <dt>Decision</dt>
-                <dd className={report.decision ? '' : 'waiting'}>{report.status}</dd>
-                <small>{report.decision ? 'recorded, nothing applied' : 'waiting for a person'}</small>
-              </div>
-              <div><dt>Round</dt><dd>{report.round} of 3</dd></div>
-            </dl>
-
-            {report.graph.length > 0 && <Graph nodes={report.graph} found={report.verdict === 'root_cause_found'} />}
+            {report.graph.length > 0 && (
+              <Graph nodes={report.graph} found={report.verdict === 'root_cause_found'}
+                     blind={report.unavailable.includes('lineage')} />
+            )}
 
             <div className="columns">
               <section className="card">
@@ -217,8 +233,9 @@ export default function App() {
                   </details>
                 )}
                 <p className="small">
-                  Summary written by the {report.summary_source}. Replay runs on sample data and does not show that a fix
-                  is safe.
+                  Summary written by the {report.summary_source}.
+                  {report.model_note && ` The model's text was not used: ${report.model_note}.`}
+                  {' '}Replay runs on sample data and does not show that a fix is safe.
                 </p>
               </section>
 

@@ -68,6 +68,16 @@ def graph(package, alert):
         for e in below]
 
 
+def model_note(name):
+    """Why the last model call for a report did not write its summary, from the trace; None if none was made."""
+    try:
+        lines = (ROOT / "traces" / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
+        steps = [entry for entry in map(json.loads, lines) if entry.get("step") == "model"]
+        return mask(steps[-1]["fallback"]) if steps and steps[-1].get("fallback") else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def report(name):
     """What the page shows about out/<name>.json, or None. The file was masked when it was written."""
     try:
@@ -77,6 +87,9 @@ def report(name):
         shown["severity"] = {k: package["severity"][k] for k in ("lowest", "highest")}
         shown.update(first_screen(package))
         shown["graph"] = graph(package, shown["alert"]["component"])
+        shown["unavailable"] = sorted({source for sources in package["coverage"].values()
+                                       for source, state in sources.items() if state == "missing"})
+        shown["model_note"] = None if package["summary_source"] == "model" else model_note(name)
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         return None
     try:

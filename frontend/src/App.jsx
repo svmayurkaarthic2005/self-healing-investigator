@@ -1,0 +1,232 @@
+import { useEffect, useRef, useState } from 'react'
+
+const SOURCES = ['logs', 'runs', 'changes', 'lineage']
+const VERDICT = { root_cause_found: 'Root cause found', insufficient_evidence: 'Insufficient evidence',
+                  false_alarm: 'False alarm' }
+const folderOf = (report) => report.input_folder.split(/[\\/]/).pop()
+const severity = ({ lowest, highest }) =>
+  lowest === highest ? lowest : lowest === 'unassessed' ? `unassessed, could be ${highest}` : `${lowest} to ${highest}`
+
+export default function App() {
+  const [state, setState] = useState(null)
+  const [incident, setIncident] = useState(null)
+  const [picked, setPicked] = useState(null)
+  const [model, setModel] = useState(false)
+  const [hide, setHide] = useState('')
+  const [busy, setBusy] = useState('')
+  const [notice, setNotice] = useState(null)
+  const [by, setBy] = useState('')
+  const frame = useRef(null)
+
+  async function refresh() {
+    const answer = await fetch('/api/state')
+    setState(await answer.json())
+  }
+
+  useEffect(() => {
+    refresh().catch(() => setNotice({ bad: true, text: 'The server did not answer. Is web.py running?' }))
+  }, [])
+
+  // every action is one command on the server; what it printed, refusals included, is shown as it is
+  async function act(label, path, body) {
+    setBusy(label)
+    setNotice(null)
+    try {
+      const answer = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Token': state.token },
+        body: JSON.stringify(body),
+      })
+      const data = await answer.json()
+      setNotice({ bad: !answer.ok, text: data.message })
+      await refresh() // also picks up a new token if the server was restarted
+      if (answer.ok && data.reports.length) setPicked(data.reports[0])
+    } catch {
+      setNotice({ bad: true, text: 'The server did not answer. Is web.py running?' })
+    } finally {
+      setBusy('')
+    }
+  }
+
+  if (!state) return <main className="loading">{notice ? notice.text : 'Loading…'}</main>
+
+  const current = incident ?? state.incidents[0]
+  const reportsOf = (name) => state.reports.filter((r) => r.input_folder.startsWith('incidents') && folderOf(r) === name)
+  const latest = (list) => list.reduce((best, r) => (!best || r.round > best.round ? r : best), null)
+  const mine = reportsOf(current)
+  const report = mine.find((r) => r.name === picked) ?? latest(mine)
+
+  function choose(name) {
+    setIncident(name)
+    setPicked(null)
+    setNotice(null)
+  }
+
+  function showEvidence(id) {
+    const target = report.anchors[id]
+    if (!target || !frame.current) return
+    frame.current.contentWindow.location.hash = ''
+    frame.current.contentWindow.location.hash = target
+    frame.current.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const chips = (ids) => ids.map((id) => (
+    <button key={id} className="chip" onClick={() => showEvidence(id)} disabled={!report.anchors[id]}>{id}</button>
+  ))
+
+  return (
+    <div className="page">
+      <header>
+        <h1>Incident investigator</h1>
+        <p>READ-ONLY · NO PLATFORM WRITES · FIXES ARE NEVER APPLIED</p>
+      </header>
+
+      <nav aria-label="Incidents">
+        {state.incidents.map((name) => {
+          const last = latest(reportsOf(name))
+          return (
+            <button key={name} className={name === current ? 'item active' : 'item'} onClick={() => choose(name)}>
+              <span>{name}</span>
+              <small className={`dot ${last?.verdict ?? 'none'}`}>
+                {last ? VERDICT[last.verdict] : 'not investigated'}
+              </small>
+            </button>
+          )
+        })}
+      </nav>
+
+      <main>
+        <section className="bar">
+          <strong>{current}</strong>
+          <label>
+            <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
+            Local model words the summary
+          </label>
+          <label>
+            Hide evidence
+            <select value={hide} onChange={(e) => setHide(e.target.value)}>
+              <option value="">nothing</option>
+              {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
+          <button className="primary" disabled={!!busy}
+                  onClick={() => act('Investigating', '/api/run', { incident: current, model, hide })}>
+            Investigate
+          </button>
+        </section>
+
+        {busy && <p className="notice">{busy}… {model && 'with the model this can take a minute.'}</p>}
+        {notice && <pre className={notice.bad ? 'notice bad' : 'notice'} role="status">{notice.text}</pre>}
+
+        {mine.length > 1 && (
+          <div className="tabs">
+            {mine.map((r) => (
+              <button key={r.name} className={r.name === report.name ? 'active' : ''} onClick={() => setPicked(r.name)}>
+                {r.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {!report && <p className="empty">Not investigated yet. Press Investigate.</p>}
+
+        {report && (
+          <>
+            <section className="alert">
+              <span>{report.alert.component}</span>
+              {report.alert.text}
+            </section>
+
+            <dl className="status">
+              <div><dt>Verdict</dt><dd className={report.verdict}>{VERDICT[report.verdict]}</dd></div>
+              <div><dt>Confidence</dt><dd>{report.confidence}</dd><small>set by code rules, not the model</small></div>
+              <div>
+                <dt>Severity</dt>
+                <dd>{severity(report.severity)}</dd>
+              </div>
+              <div><dt>Decision</dt><dd>{report.status}</dd></div>
+              <div><dt>Round</dt><dd>{report.round} of 3</dd></div>
+            </dl>
+
+            <div className="columns">
+              <section className="card">
+                <h2>{report.why ? 'Likely cause' : 'What the evidence shows'}</h2>
+                <p>{report.why ? report.why.claim : report.summary}</p>
+                {report.explanation && <p>{report.explanation}</p>}
+                <p className="ids">{chips((report.why ?? report.what_broke).evidence)}</p>
+                <h3>Proposed change: NOT APPLIED</h3>
+                <p>{report.change}</p>
+                {report.missing.length > 0 && (
+                  <details>
+                    <summary>Still unknown ({report.missing.length})</summary>
+                    <ul>{report.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+                  </details>
+                )}
+                <p className="small">
+                  Summary written by the {report.summary_source}. Replay runs on sample data and does not show that a fix
+                  is safe.
+                </p>
+              </section>
+
+              <Decision key={report.name + report.sha} report={report} by={by} setBy={setBy} busy={busy} act={act}
+                        model={model} answered={mine.some((r) => r.round > report.round)} />
+            </div>
+
+            <h2>Full report: timeline, evidence, change and impact</h2>
+            <iframe ref={frame} title="Full report" key={report.name + report.sha + report.status}
+                    src={`/reports/${report.name}.html`} />
+          </>
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Decision({ report, by, setBy, busy, act, model, answered }) {
+  const [reason, setReason] = useState('')
+  const [question, setQuestion] = useState('')
+  const send = (word) =>
+    act('Recording', '/api/decide', { report: report.name, word, by, reason, question, sha: report.sha })
+  const ready = !busy && by.trim() && reason.trim()
+
+  return (
+    <section className="card decision">
+      <h2>Human decision</h2>
+      <p className="small">Recorded only. Nothing is executed or applied.</p>
+
+      {report.decision ? (
+        <>
+          <p className="recorded">{report.status}: recorded, nothing applied.</p>
+          {report.decision === 'investigate' && report.round < 3 && !answered && (
+            <button className="primary" disabled={!!busy}
+                    onClick={() => act('Running the next round', '/api/again', { report: report.name, model })}>
+              Run round {report.round + 1}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <label>Your name<input value={by} onChange={(e) => setBy(e.target.value)} /></label>
+          <label>Reason<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          {report.verdict !== 'root_cause_found' && (
+            <p className="small">Approve will be refused: there is no root cause to approve.</p>
+          )}
+          <div className="row">
+            <button disabled={!ready} onClick={() => send('approve')}>Approve (record only)</button>
+            <button disabled={!ready} onClick={() => send('reject')}>Reject</button>
+          </div>
+          {report.round < 3 && (
+            <>
+              <label>Question for another round
+                <input value={question} onChange={(e) => setQuestion(e.target.value)} />
+              </label>
+              <button disabled={!ready || !question.trim()} onClick={() => send('investigate')}>Send back</button>
+            </>
+          )}
+        </>
+      )}
+      {report.escalation && <p className="recorded">{report.escalation}</p>}
+      <p className="small">Bound to report SHA-256 {report.sha.slice(0, 12)}…</p>
+    </section>
+  )
+}

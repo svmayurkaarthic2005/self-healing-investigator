@@ -28,6 +28,8 @@ pip when they set up.
 |---|---|
 | Python 3.11 and standard library | PSF License |
 | duckdb 2.0.1 | MIT |
+| React and react-dom 19.3.1 (web page, built files committed) | MIT |
+| Vite 8.4.6 and @vitejs/plugin-react 6.4.0 (only to build the web page) | MIT |
 | Ollama (optional, run separately) | MIT |
 | llama3.1:8b model weights (optional) | Llama 3.1 Community License |
 

@@ -11,6 +11,8 @@ import time
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import duckdb
@@ -2195,8 +2197,73 @@ def check_printed_commands():
     assert html.escape("--decide 'out/sql_bug.json' approve") in page, "the report path is not quoted"
 
 
+def check_web():
+    """The web page runs and decides only through run.py, and refuses anyone but its own page."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for part in ("agent", "incidents/sql_bug", "incidents/unknown"):
+            shutil.copytree(ROOT / part, tmp / part, ignore=shutil.ignore_patterns("__pycache__"))
+        for name in ("run.py", "web.py"):
+            shutil.copy(ROOT / name, tmp / name)
+        (tmp / "frontend/dist").mkdir(parents=True)
+        (tmp / "frontend/dist/index.html").write_text("<title>app</title>", encoding="utf-8")
+        server = subprocess.Popen([sys.executable, "-B", "web.py", "--port", "0"], cwd=tmp, stdout=subprocess.PIPE, text=True)
+        try:
+            base = re.search(r"http://127\.0\.0\.1:\d+", server.stdout.readline()).group()
+
+            def call(path, body=None, token=None, host=None):
+                headers = {"Content-Type": "application/json", **({"X-Token": token} if token else {}),
+                           **({"Host": host} if host else {})}
+                data = None if body is None else json.dumps(body).encode()
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(base + path, data, headers), timeout=120) as r:
+                        return r.status, r.read().decode()
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read().decode()
+
+            assert call("/")[1] == "<title>app</title>"
+            state = json.loads(call("/api/state")[1])
+            token = state["token"]
+            assert state["incidents"] == ["sql_bug", "unknown"] and state["reports"] == []
+            run = {"incident": "sql_bug", "model": False, "hide": ""}
+            assert call("/api/run", run)[0] == 403, "a run without the token was accepted"
+            assert call("/api/state", host="evil.example")[0] == 403, "another host name was accepted"
+            for path in ("/run.py", "/reports/../run.py", "/../run.py", "/reports/%2e%2e%2frun.py"):
+                assert call(path)[0] == 404, path
+            assert call("/api/run", {**run, "incident": ".."}, token)[0] == 404
+            assert call("/api/run", {**run, "hide": "--checks"}, token)[0] == 400
+            assert json.loads(call("/api/run", run, token)[1])["reports"] == ["sql_bug"]
+            report = json.loads(call("/api/report/sql_bug")[1])
+            assert report["verdict"] == "root_cause_found" and report["status"] == "pending"
+            assert "Status: pending" in call("/reports/sql_bug.html")[1]
+            assert report["alert"]["component"] == "revenue_report" and "21240.95" in report["alert"]["text"]
+            assert report["what_broke"]["evidence"] and report["why"]["claim"] and report["change"]
+            cited = {*report["what_broke"]["evidence"], *report["why"]["evidence"]}
+            assert cited <= set(report["anchors"]), "an evidence id on the page has no record in the report"
+            choice = {"report": "sql_bug", "word": "approve", "by": "-A. Engineer", "reason": "checked",
+                      "question": "", "sha": report["sha"]}
+            assert call("/api/decide", {**choice, "sha": "0" * 64}, token)[0] == 409, "a stale report was approved"
+            assert not (tmp / "out/sql_bug.decision.json").exists()
+            assert call("/api/decide", choice, token)[0] == 200
+            assert json.loads((tmp / "out/sql_bug.decision.json").read_bytes())["decision"] == "approve"
+            assert call("/api/decide", {**choice, "word": "reject"}, token)[0] == 409, "a second decision was taken"
+            assert json.loads(call("/api/report/sql_bug")[1])["status"] == "approved"
+
+            assert call("/api/run", {**run, "incident": "unknown"}, token)[0] == 200
+            report = json.loads(call("/api/report/unknown")[1])
+            sent = {**choice, "report": "unknown", "word": "investigate", "question": "any other change?",
+                    "sha": report["sha"]}
+            assert call("/api/decide", sent, token)[0] == 200
+            done = json.loads(call("/api/again", {"report": "unknown", "model": False}, token)[1])
+            assert done["reports"] == ["unknown.r2"]
+        finally:
+            server.kill()
+            server.wait()
+            server.stdout.close()
+
+
 if __name__ == "__main__":
-    for check in (check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
+    for check in (check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,

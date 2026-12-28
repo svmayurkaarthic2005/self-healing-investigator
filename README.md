@@ -51,6 +51,21 @@ After `investigate`, run the next round. It reads the bundle again and says what
 
 Each decision is saved once, next to its report. Approve works only for `root_cause_found`. Nothing is applied.
 
+## Web page (optional)
+
+```
+.venv\Scripts\python web.py          Windows, after run_all.ps1
+.venv/bin/python web.py              Linux and macOS, after run_all.sh
+```
+
+Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/`, investigates one, links each cited record into
+the report, and records approve, reject, investigate and further rounds. Every action is a `run.py` command, so the
+rules and the approval gate are the same as in the terminal. It listens on this machine only, and refuses requests
+that do not come from its own page. It does not check who you are.
+
+The page is a React app in [frontend/](frontend/). Its built files are committed, so Node is needed only to change it
+(`npm ci`, then `npm run build`, in `frontend/`).
+
 ## Run on a new bundle
 
 Put the files in one folder, as [docs/incident_format.md](docs/incident_format.md) describes. Only `alert.json`,
@@ -329,6 +344,7 @@ The other known ways it can go wrong are listed under "Failure cases" in [DESIGN
 ```
 run_all.ps1    one command for every bundle (run_all.sh, run_all.py)
 run.py         one investigation, and the decisions
+web.py         the local web page over run.py; frontend/ holds its React source and built files
 agent/         the investigator
 incidents/     the sixteen synthetic incidents
 examples/      reports and traces from our runs

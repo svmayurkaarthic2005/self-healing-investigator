@@ -25,7 +25,8 @@ incident folder -> load + mask -> group alerts -> triage (false alarm?)
               out/<incident>.json and .html, traces/<incident>.jsonl -> human gate: approve, reject, investigate
 ```
 
-Python 3.11, its standard library and DuckDB. The model is `llama3.1:8b` on the local Ollama, and is optional.
+Python 3.11, its standard library and DuckDB. The model is `llama3.1:8b` on the local Ollama, and is optional. An
+optional React page, served on `127.0.0.1` by `web.py`, only runs the `run.py` commands.
 
 ## 3. Investigation steps
 
@@ -66,7 +67,8 @@ the output differs from the failing one.
 
 ## 5. Failure classes
 
-A class is one row in `agent/playbooks.json`. No Python change is needed.
+A class is one row in `agent/playbooks.json`; no Python change is needed. **Generic fallback:** errors matching no row
+are classed `generic`, under the same rules; with no change to blame, the proposal only waits or escalates.
 
 ```json
 {"class": "expired_certificate", "standalone": true, "pattern": "certificate (has )?expired",
@@ -80,9 +82,7 @@ A class is one row in `agent/playbooks.json`. No Python change is needed.
 | `check`, `external_type` | optional: what to inspect, and `wait` or `escalate` for the proposal |
 | `limit` | optional: words naming the limit these errors report; a config change naming one blocks an errors-only answer |
 
-To add one: add the row (the first match wins), try it on a copy of `incidents/rate_limit` with the error text
-replaced, and run the tests and score: [docs/ADDING_A_CLASS.md](docs/ADDING_A_CLASS.md). The `default` row holds the
-proposal wording and must stay.
+To add one, follow [docs/ADDING_A_CLASS.md](docs/ADDING_A_CLASS.md). The first match wins; keep the `default` row.
 
 ## 6. Tools
 

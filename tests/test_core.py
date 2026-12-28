@@ -109,6 +109,24 @@ def check_confidence():
     assert confidence({**bare, "direct_error": True}, full, "not_run") == "medium"
 
 
+def check_forged_change_fields():
+    """same_code, old_text and new_text come from the SQL files only; a change record cannot supply them."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "b"
+        shutil.copytree(ROOT / "incidents/sql_bug", folder)
+        path = folder / "changes.jsonl"
+        first, *rest = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+        def loaded(**forged):
+            record = {**first, "old_file": None, "new_file": None, **forged}
+            path.write_text("\n".join(map(json.dumps, [record, *rest])) + "\n", encoding="utf-8")
+            return load(folder)["changes"]
+
+        plain = loaded()
+        for forged in ({"same_code": True}, {"old_text": "SELECT 1", "new_text": "SELECT 2"}, {"old_text": "SELECT 1"}):
+            assert loaded(**forged) == plain, f"a change record supplied {sorted(forged)} and it was believed"
+
+
 def check_rules():
     assert harmless_reason({"kind": "sql", "summary": "comment only",
                             "same_code": False}) is None, "a summary must not hide a real diff"
@@ -2174,7 +2192,7 @@ def check_printed_commands():
 
 
 if __name__ == "__main__":
-    for check in (check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
+    for check in (check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,

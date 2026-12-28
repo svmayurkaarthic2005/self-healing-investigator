@@ -97,6 +97,8 @@ def load(folder):
             raw = _read(path)
             sql[path.relative_to(folder).as_posix()] = (raw, mask_sql(raw, counts))
     for change in changes:
+        for derived in ("same_code", "old_text", "new_text"):
+            change.pop(derived, None)  # only the SQL files may set these, never the record itself
         old, new = sql.get(change.get("old_file")), sql.get(change.get("new_file"))
         if old and new:
             # compared before masking, or two different secrets would look like the same code

@@ -244,6 +244,30 @@ of the 6 and the model-only baseline matched 4:
 On the first ten the agent did not start at 0 confident_wrong: on five of them it first had 6, and we then added general
 rules, such as blaming a change when the failed run's error shares two or more words with it.
 
+**Four incidents written by another AI model.** A ChatGPT temporary chat, with memory and plugins off, wrote them from
+[the format document](docs/incident_format.md) only. No person wrote them. We scored them once, at commit `5d1682e`,
+and changed no code or data afterwards. Over 20 runs:
+
+| | agent | baseline |
+|---|---|---|
+| correct | 2 | 7 |
+| correct_abstain | 14 | 0 |
+| unexplained_abstain | 3 | 0 |
+| confident_wrong | 1 | 12 |
+| other | 0 | 1 |
+
+With nothing hidden the agent got 1 of the 4 fully right and the model-only baseline 2:
+
+| incident | what happened to the agent | agent | baseline |
+|---|---|---|---|
+| `vendor_inventory_access_failure` | right | correct | correct |
+| `revenue_rollup_regression` | missed a SQL change: the data did not reproduce the last good run it logged (376.75 against 412.75), so replay was refused | unexplained_abstain | correct |
+| `shipment_count_alert_noise` | missed a false alarm caused by an alert reading a stale sample | unexplained_abstain | confident_wrong |
+| `session_volume_unexplained` | expected verdict, different starting component | unexplained_abstain | confident_wrong |
+
+The agent's one confidently wrong run had lineage hidden: it blamed the job's own connection errors instead of the
+change upstream of it.
+
 How to read this honestly:
 
 - **"Claims without evidence" checks the ids only.** It counts claims that cite no record or an unknown one, not
@@ -260,7 +284,7 @@ How to read this honestly:
 
 ## Limits
 
-- Synthetic incidents made by us.
+- Synthetic incidents, made by us except the four another AI model wrote. None comes from a real platform.
 - The ten original incidents give no criticality or SLA, so their severity is `unassessed`, could be SEV1. The six
   added later give both.
 - A time limit cut by a config change is not linked to the timeout it causes. `stalled_load` is now reported as

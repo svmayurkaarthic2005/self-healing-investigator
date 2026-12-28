@@ -311,6 +311,7 @@ def candidates(bundle, records):
                       "unlinked_changes": unlinked, "evidence": ids, "diff": None,
                       "flags": {"error_names_object": False, "beside_one_word": component in one_word_on,
                                 "beside_limit": sorted(beside), "beside_kind": sorted(same_kind),
+                                "changed_elsewhere": any(x["component"] != component for x in bundle["changes"]),
                                 "direct_error": {"runs", "logs"} <= {r["source"] for r in errors if r["id"] in ids}}})
 
     return found, ruled_out
@@ -325,11 +326,16 @@ def rank(found, coverage, end, replays):
             seen["agreement"] = "missing"
         c["confidence"] = confidence(c["flags"], seen, c["replay"])
         if c["type"] == "playbook":
-            if seen["changes"] == "missing" or any(c["flags"].get(k) for k in ("beside_one_word", "beside_limit",
+            # with lineage missing, a change on another component may sit upstream, where nothing can link it
+            unseen = seen["lineage"] == "missing" and c["flags"].get("changed_elsewhere")
+            if seen["changes"] == "missing" or unseen or any(c["flags"].get(k) for k in ("beside_one_word", "beside_limit",
                                                                                "beside_kind")):
                 c["confidence"] = "insufficient"  # an outside cause cannot be assumed
             if seen["changes"] != "complete" and "change_note" in c:
                 c["change_note"] = f"the change history is {seen['changes']}, so a change cannot be ruled out"
+                c["description"] = f"{c['failure_class']} errors; {c['change_note']}"
+            elif unseen and "change_note" in c:
+                c["change_note"] = "lineage is missing, so an upstream change cannot be ruled out"
                 c["description"] = f"{c['failure_class']} errors; {c['change_note']}"
     return sorted(found, key=lambda c: (-RANK[c["confidence"]], c["id"]))
 

@@ -180,6 +180,7 @@
           "chg-001"
         ],
         "beside_kind": [],
+        "changed_elsewhere": false,
         "direct_error": true
       },
       "conflicted": false,

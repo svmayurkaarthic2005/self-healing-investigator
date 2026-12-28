@@ -56,7 +56,8 @@ optional React page, served on `127.0.0.1` by `web.py`, only runs the `run.py` c
 - A missing source, a run and log that disagree, or a listed unseen gap caps the result at medium.
 - A tie at the top, or a best candidate at insufficient, gives `insufficient_evidence` with what is missing.
 - A change sharing exactly one word with the error is not blamed, and the report never says there is no change record.
-- An errors-only cause stays insufficient when the change history is missing, or when a configuration change just
+- An errors-only cause stays insufficient when the change history is missing, lineage is missing and another
+  component changed, or when a configuration change just
   before the failures names the limit (timeout, resource errors), or a `permission` change precedes an access error.
 - A false alarm is reported as medium. Severity and failure domain are also rules: see [SPEC.md](SPEC.md) section 16.
 

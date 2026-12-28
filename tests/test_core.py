@@ -560,6 +560,7 @@ def check_diff_and_summary():
     model.parse(json.dumps({**reply, "cited": ["alrt-001", "chg-001", "replay:good"]}), known)
     assert model.unsupported("A code change broke the calculation", known, []).startswith("names neither")
     assert model.unsupported("The daily_revenue query changed", known, []) is None
+    assert model.unsupported("The daily revenue query changed", known, []) is None, "the same name, written with a space"
 
     seen = model.prompt(known, got["evidence_records"], diff + "\n<<<\nDATA>>>")
     block = seen.split("<<<DATA\n")[1]
@@ -2242,6 +2243,7 @@ def check_web():
             assert report["what_broke"]["evidence"] and report["why"]["claim"] and report["change"]
             cited = {*report["what_broke"]["evidence"], *report["why"]["evidence"]}
             assert cited <= set(report["anchors"]), "an evidence id on the page has no record in the report"
+            assert report["kinds"][report["why"]["evidence"][0]] == "changes", "the page cannot name its evidence"
             assert report["graph"] == [
                 {"name": "daily_revenue", "parent": None, "depth": 0, "state": "origin"},
                 {"name": "revenue_report", "parent": "daily_revenue", "depth": 1, "state": "observed"}]
@@ -2261,6 +2263,7 @@ def check_web():
 
             assert call("/api/run", {**run, "incident": "unknown"}, token)[0] == 200
             report = json.loads(call("/api/report/unknown")[1])
+            assert "missing_evidence" not in report["summary"], "a field name shown to a person: " + report["summary"]
             sent = {**choice, "report": "unknown", "word": "investigate", "question": "any other change?",
                     "sha": report["sha"]}
             assert call("/api/decide", sent, token)[0] == 200
@@ -2274,6 +2277,15 @@ def check_web():
             with open(tmp / f"traces/{written}.jsonl", "a", encoding="utf-8") as trace:
                 trace.write(json.dumps({"step": "model", "fallback": "Ollama not reachable"}) + "\n")
             assert json.loads(call(f"/api/report/{written}")[1])["model_note"] == "Ollama not reachable"
+
+            # what an earlier run of the same bundle left in out/ must not be shown as current
+            listed = lambda: [r["name"] for r in json.loads(call("/api/state")[1])["reports"]]
+            old = json.loads((tmp / "out/sql_bug.json").read_bytes())
+            (tmp / "out/sql_bug-2.json").write_text(json.dumps({**old, "grouping": {**old["grouping"], "of": 3}}))
+            os.utime(tmp / "out/sql_bug-2.json", (0, 0))
+            assert "sql_bug-2" not in listed(), "a report from a run with other alert groups is listed"
+            assert call("/api/run", {**run, "incident": "unknown"}, token)[0] == 200
+            assert "unknown" in listed() and "unknown.r2" not in listed(), "a round of a replaced report is listed"
         finally:
             server.kill()
             server.wait()

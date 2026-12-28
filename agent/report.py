@@ -11,6 +11,19 @@ from .severity import sentence
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT, TRACES = ROOT / "out", ROOT / "traces"
+# one look for every page written to out/; inline, so a downloaded file needs nothing else
+STYLE = ("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>"
+         "body{font:15px/1.55 system-ui,sans-serif;color:#101828;max-width:60em;margin:auto;padding:1.25rem}"
+         "h1{font-size:1.5rem;margin:0 0 .75rem}"
+         "h2{font-size:1.1rem;margin:1.75rem 0 .5rem;padding-bottom:.3rem;border-bottom:1px solid #d5dae2}"
+         "table{border-collapse:collapse;width:100%;margin:.5rem 0}"
+         "td,th{border:1px solid #d5dae2;text-align:left;padding:.5rem .65rem;vertical-align:top;overflow-wrap:anywhere}"
+         "th{white-space:nowrap;background:#f1f3f7;font-weight:600}a{color:#12365f}li{margin:.25rem 0}"
+         "code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}"
+         "pre{overflow-x:auto;background:#f1f3f7;border:1px solid #d5dae2;border-radius:6px;padding:.75rem}"
+         "summary{cursor:pointer;margin:.75rem 0}tr:target{outline:3px solid #3b82f6}"
+         "@media(max-width:600px){body{font-size:14px;padding:.75rem}td,th{padding:.35rem .4rem}th{white-space:normal;overflow-wrap:normal}}"
+         "</style>")
 
 
 def claim(text, ids, known):
@@ -44,7 +57,7 @@ def _summary(verdict, confidence, winner, alert, reason):
     if verdict == "false_alarm":
         return f"{seen} This is a false alarm: {reason}. Nothing has been applied."
     if verdict != "root_cause_found":
-        return f"{seen} The evidence does not support a single cause; see missing_evidence. Nothing has been applied."
+        return f"{seen} The evidence does not support a single cause; see the list of missing evidence. Nothing has been applied."
     if winner["type"] == "change":
         lines = (winner.get("diff") or "").splitlines()
         file = next((x[4:] for x in lines if x.startswith("+++ ")), None)
@@ -316,9 +329,7 @@ def render(p, decided=None):
                    for r in p["evidence_records"])
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
-            f"<title>{_e(p['incident'])}</title><style>body{{font-family:sans-serif;max-width:60em;margin:auto;padding:1em}}"
-            "td,th{border:1px solid #999;text-align:left;padding:4px;vertical-align:top;overflow-wrap:anywhere}"
-            "code{overflow-wrap:anywhere}pre{overflow-x:auto;border:1px solid #999;padding:8px}tr:target{outline:3px solid}th{white-space:nowrap}</style></head><body>"
+            f"<title>{_e(p['incident'])}</title>{STYLE}</head><body>"
             f"<h1>{_e(p['incident'])}</h1>{screen}{banner}"
             + "<details><summary><b>Details</b>: severity, causes, timeline, proposed change and measured impact</summary>"
             + "".join(f"<h2>{t}</h2>{body}" for t, body in sections) + "</details>"
@@ -338,8 +349,7 @@ def index(rows, out=OUT):
     (out / "index.html").write_text(
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
-        "<title>Incidents</title><style>body{font-family:sans-serif;max-width:60em;margin:auto;padding:1em}"
-        "td,th{border:1px solid #999;text-align:left;padding:4px}</style></head><body><h1>Incidents</h1>"
+        "<title>Incidents</title>" + STYLE + "</head><body><h1>Incidents</h1>"
         f"<table><tr>{head}</tr>{cells}</table><p>Nothing has been applied.</p></body></html>\n",
         encoding="utf-8", newline="\n")
     return out / "index.html"

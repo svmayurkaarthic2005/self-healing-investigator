@@ -76,7 +76,8 @@ rules and the approval gate are the same as in the terminal. It listens on this 
 that do not come from its own page. It does not check who you are.
 
 The page is a React app in [frontend/](frontend/). Its built files are committed, so Node is needed only to change it
-(`npm ci`, then `npm run build`, in `frontend/`).
+(`npm ci`, then `npm run build`, in `frontend/`). `npm test` there checks that the page never
+rounds a number.
 
 ## Run on a new bundle
 

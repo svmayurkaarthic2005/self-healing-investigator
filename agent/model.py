@@ -140,7 +140,8 @@ def unsupported(summary, known, all_components):
     if known["verdict"] == "root_cause_found" and known["candidates"]:
         winner = known["candidates"][0]
         wanted = [winner["component"], *winner["objects"], *(o.rsplit(".", 1)[0] for o in winner["objects"])]
-        if not any(re.search(rf"(?<!\w){re.escape(n)}(?!\w)", summary, re.I) for n in wanted):
+        # prose writes daily_revenue as "daily revenue"; either spelling names it
+        if not any(re.search(rf"(?<!\w){re.escape(n).replace('_', '[_ ]')}(?!\w)", summary, re.I) for n in wanted):
             return "names neither the changed object nor its component"
     ids = sorted(known["evidence_ids"] + [c["id"] for c in known["candidates"]], key=len, reverse=True)
     for i in ids:  # digits inside an id are not numbers the summary may quote

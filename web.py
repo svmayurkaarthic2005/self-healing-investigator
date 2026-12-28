@@ -54,6 +54,7 @@ def first_screen(package):
         "summary_source": package["summary_source"],
         "missing": package["missing_evidence"],
         "anchors": {r["id"]: f"ev{n}" for n, r in enumerate(package["evidence_records"])},  # as in report.render
+        "kinds": {r["id"]: r["source"] for r in package["evidence_records"]},
     }
 
 
@@ -90,6 +91,7 @@ def report(name):
         shown["unavailable"] = sorted({source for sources in package["coverage"].values()
                                        for source, state in sources.items() if state == "missing"})
         shown["model_note"] = None if package["summary_source"] == "model" else model_note(name)
+        shown["groups"], shown["written"] = package["grouping"]["of"], (OUT / f"{name}.json").stat().st_mtime_ns
     except (OSError, ValueError, KeyError, TypeError, IndexError):
         return None
     try:
@@ -100,9 +102,17 @@ def report(name):
     return {**shown, "name": name, "sha": digest(data), "decision": word, "status": STATUS[word]}
 
 
+def current(entries):
+    """Leave out what an earlier run of a bundle wrote: other alert groups, and rounds of a report written again."""
+    newest = {e["input_folder"]: e["groups"] for e in sorted(entries, key=lambda e: e["written"])}
+    written = {e["name"]: e["written"] for e in entries}
+    return [e for e in entries if e["groups"] == newest[e["input_folder"]]
+            and e["written"] >= written.get(re.sub(r"\.r\d+$", "", e["name"]), 0)]
+
+
 def reports():
     names = sorted(p.stem for p in OUT.glob("*.json")) if OUT.is_dir() else []
-    return [r for n in names if not n.endswith((".decision", ".baseline")) and (r := report(n))]
+    return current([r for n in names if not n.endswith((".decision", ".baseline")) and (r := report(n))])
 
 
 def known(name):

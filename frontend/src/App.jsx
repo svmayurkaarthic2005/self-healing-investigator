@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { plain } from './plain.js'
 
 const SOURCES = ['logs', 'runs', 'changes', 'lineage']
 const VERDICT = { root_cause_found: 'Root cause found', insufficient_evidence: 'Insufficient evidence',
@@ -6,21 +7,43 @@ const VERDICT = { root_cause_found: 'Root cause found', insufficient_evidence: '
 // a shape beside each verdict, so it does not rest on colour alone
 const ICON = { root_cause_found: '●', insufficient_evidence: '?', false_alarm: '✓', none: '○' }
 const folderOf = (report) => report.input_folder.split(/[\\/]/).pop()
-const severity = ({ lowest, highest }) =>
-  lowest === highest ? lowest : lowest === 'unassessed' ? `unassessed, could be ${highest}` : `${lowest} to ${highest}`
+const severity = ({ lowest, highest }) => {
+  const word = (s) => (s === 'unassessed' ? 'Not assessed' : s)
+  if (lowest === highest) return word(lowest)
+  return lowest === 'unassessed' ? `Not assessed (could be ${highest})` : `${lowest} to ${highest}`
+}
+const KIND = { alert: 'Alert', runs: 'Run', changes: 'Change', logs: 'Log', replay: 'Replay', lineage: 'Lineage',
+               downstream_logs: 'Log', downstream_runs: 'Run' }
+
+// a phone has no room for columns, so the same boxes stack as an indented tree
+function useNarrow() {
+  const query = matchMedia('(max-width: 700px)')
+  const [narrow, setNarrow] = useState(query.matches)
+  useEffect(() => {
+    const change = () => setNarrow(query.matches)
+    query.addEventListener('change', change)
+    return () => query.removeEventListener('change', change)
+  }, [])
+  return narrow
+}
 
 // one column per step downstream, with a line from each box to the one that feeds it
 function Graph({ nodes, found, blind }) {
   const word = { origin: found ? 'fault starts here' : 'start, cause not confirmed',
                  observed: 'failure seen', possible: 'may be affected' }
+  const narrow = useNarrow()
   const rows = {}
   const at = {}
-  for (const n of nodes) {
+  nodes.forEach((n, i) => {
     rows[n.depth] = (rows[n.depth] ?? 0) + 1
-    at[n.name] = { x: 2 + (n.depth * 220), y: 2 + (rows[n.depth] - 1) * 62 }
-  }
-  const width = Object.keys(rows).length * 220 - 36
-  const height = Math.max(...Object.values(rows)) * 62 - 8
+    // nodes arrive sorted by path, so in the stacked tree each child sits below its parent
+    at[n.name] = narrow ? { x: 2 + n.depth * 22, y: 2 + i * 62 }
+      : { x: 2 + n.depth * 220, y: 2 + (rows[n.depth] - 1) * 62 }
+  })
+  const width = Math.max(...Object.values(at).map((p) => p.x)) + 182
+  const height = Math.max(...Object.values(at).map((p) => p.y)) + 52
+  const line = (from, to) => narrow ? `M ${from.x + 10} ${from.y + 50} V ${to.y + 25} H ${to.x}`
+    : `M ${from.x + 180} ${from.y + 25} L ${to.x} ${to.y + 25}`
   return (
     <section className="card graph">
       <h2>What it affects</h2>
@@ -31,7 +54,7 @@ function Graph({ nodes, found, blind }) {
             <path d="M0 0L8 4L0 8z" />
           </marker>
           {nodes.slice(1).map((n) => (
-            <path key={n.name} markerEnd="url(#arrow)" d={`M ${at[n.parent].x + 180} ${at[n.parent].y + 25} L ${at[n.name].x} ${at[n.name].y + 25}`} />
+            <path key={n.name} markerEnd="url(#arrow)" d={line(at[n.parent], at[n.name])} />
           ))}
           {nodes.map((n) => (
             <g key={n.name} className={n.state} transform={`translate(${at[n.name].x} ${at[n.name].y})`}>
@@ -118,7 +141,10 @@ export default function App() {
   }
 
   const chips = (ids) => ids.map((id) => (
-    <button key={id} className="chip" onClick={() => showEvidence(id)} disabled={!report.anchors[id]}>{id}</button>
+    <button key={id} className="chip" onClick={() => showEvidence(id)} disabled={!report.anchors[id]}
+            title={`Show ${id} in the full report`}>
+      <span>{KIND[report.kinds[id]]}</span> <code>{id.replace(/^(replay|log):/, '')}</code>
+    </button>
   ))
 
   return (
@@ -157,14 +183,15 @@ export default function App() {
             Investigate
           </button>
           <div className="options">
+            <span>Used when you press Investigate:</span>
             <label>
               <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
-              {state.groq ? 'Groq words the summary (records leave this machine)' : 'Local model words the summary'}
+              {state.groq ? 'Write the summary with Groq (records leave this machine)' : 'Write the summary with the local model'}
             </label>
             <label>
-              Hide evidence
+              Leave out evidence
               <select value={hide} onChange={(e) => setHide(e.target.value)}>
-                <option value="">nothing</option>
+                <option value="">none</option>
                 {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
@@ -193,7 +220,7 @@ export default function App() {
                 <span aria-hidden="true">{ICON[report.verdict]} </span>{VERDICT[report.verdict]}
               </p>
               <p className="what">
-                <code>{report.alert.component}</code>: {report.alert.text}
+                <code>{report.alert.component}</code>: {plain(report.alert.text)}
               </p>
               {report.unavailable.length > 0 && (
                 <p className="gap">Investigated without complete evidence. Missing: {report.unavailable.join(', ')}.</p>
@@ -218,18 +245,24 @@ export default function App() {
             <div className="columns">
               <section className="card">
                 <h2>{report.why ? 'Likely cause' : 'What the evidence shows'}</h2>
-                <p>{report.why ? report.why.claim : report.summary}</p>
-                {report.explanation && <p>{report.explanation}</p>}
+                <p>{plain(report.why ? report.why.claim : report.summary)}</p>
+                {report.explanation && <p>{plain(report.explanation)}</p>}
+                {report.why && report.summary_source === 'model' && (
+                  <div className="model">
+                    <h3>In the model's words</h3>
+                    <p>{plain(report.summary)}</p>
+                  </div>
+                )}
                 <h3>{report.why ? 'Supporting evidence' : 'Evidence'}</h3>
                 <p className="ids">{chips((report.why ?? report.what_broke).evidence)}</p>
                 <div className="change">
                   <h3>Proposed change <span className="badge">NOT APPLIED</span></h3>
-                  <p>{report.change}</p>
+                  <p>{plain(report.change)}</p>
                 </div>
                 {report.missing.length > 0 && (
                   <details>
                     <summary>Still unknown ({report.missing.length})</summary>
-                    <ul>{report.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+                    <ul>{report.missing.map((m) => <li key={m}>{plain(m)}</li>)}</ul>
                   </details>
                 )}
                 <p className="small">
@@ -243,7 +276,7 @@ export default function App() {
                         model={model} answered={mine.some((r) => r.round > report.round)} />
             </div>
 
-            <h2>Full report: timeline, evidence, change and impact</h2>
+            <h2>Full report</h2>
             <iframe ref={frame} title="Full report" key={report.name + report.sha + report.status}
                     src={`/reports/${report.name}.html`} />
           </>
@@ -297,7 +330,7 @@ function Decision({ report, by, setBy, busy, act, model, answered }) {
         </>
       )}
       {report.escalation && <p className="recorded">{report.escalation}</p>}
-      <p className="small">Bound to report SHA-256 {report.sha.slice(0, 12)}…</p>
+      <p className="small">Your decision applies to this exact version of the report ({report.sha.slice(0, 8)}).</p>
     </section>
   )
 }

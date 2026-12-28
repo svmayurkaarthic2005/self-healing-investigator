@@ -168,7 +168,8 @@ external access is disabled and the configuration locked. Bundle SQL must be a s
 - CSV cells are not masked, so that joins still work. Counts, totals, column names, masked error text and, for
   `measured_impact`, up to five sample rows each of added, removed and changed leave replay. A sample row hides all
   text, columns named like personal, secret, birth or identity fields, numbers of 100,000,000 or more outside columns
-  named like a count or total, and dates more than 10 calendar years before the run.
+  that count something (the name starts with total, sum or count, or ends with a quantity word, and holds no contact
+  or id word), and dates more than 10 calendar years before the run.
 - Replay runs the masked SQL. A masked value keeps its quotes, so the query still parses.
 - The output has a `replay` section and replay evidence records, and states: "Replay is an approximate check on sample
   data in DuckDB. It does not prove behaviour in production."

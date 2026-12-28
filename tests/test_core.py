@@ -2141,6 +2141,16 @@ def check_sample_row_identity():
     assert "2026-12-2" in row and '7, 1500000000' in row, f"a run date, count or total was hidden: {row}"
 
 
+def check_long_numbers_by_column():
+    """A long number shows only where the column name says it counts something, never beside a contact or id word."""
+    for column in ("sales_contact", "amount_id", "total_contact_no", "volume_phone_1", "revenue_ref", "price_card",
+                   "size_msisdn", "rows_line_1", "sales_rep", "balance_holder"):
+        assert replay.shown([column], [9876543210]) == ["[MASKED:number]"], column
+    for column in ("total", "total_amount", "order_count", "sales", "revenue_inr", "total_cents", "count_orders",
+                   "sum(amount)", "totalAmount", "bytes"):
+        assert replay.shown([column], [1500000000]) == [1500000000], column
+
+
 def check_printed_commands():
     """A printed command reaches run.py with the folder exactly as named, in PowerShell and in sh."""
     shells = {"PowerShell": [shutil.which("powershell") or shutil.which("pwsh"), "-NoProfile", "-Command"],
@@ -2164,7 +2174,7 @@ def check_printed_commands():
 
 
 if __name__ == "__main__":
-    for check in (check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_printed_commands,
+    for check in (check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_replay_safety, check_rejected_replay, check_gaps,

@@ -309,11 +309,22 @@ HIDDEN = re.compile(rf"(?:{'|'.join(NAMES.values())}|(?P<personal>name|e?mail|ph
 # identity and birth columns, wherever the words sit in the name (nationalId is read as national_id)
 PERSONAL = re.compile(r"birth|passport|aadha?ar|social_?security|(?<![a-z])(?:dob|bday|born|ssn|iban)(?![a-z])|"
                       r"(?:national|tax|voter|licen[cs]e)_?(?:id|no|num)|(?:account|card)_?(?:no|num)")
-QUANTITY = re.compile(r"(?<![a-z])(?:count|cnt|total|sum|amount|amt|rows|revenue|sales|price|cost|bytes|size|qty|"
-                      r"quantity|volume|balance)(?![a-z])")
+# what a column counts: the last word of its name (before a unit), unless a contact or id word is there too
+QUANTITIES = set("count cnt total sum amount amt rows revenue sales price cost bytes size qty quantity volume balance".split())
+UNITS = set("cents paise usd inr eur gbp".split())
+IDENTIFIERS = set("id no num number phone mobile contact ref msisdn tel".split())
 LONG = 10 ** 8  # nine digits or more can be an identity, phone or account number, unless the column counts something
 # ponytail: a date of birth under another column name and under 10 years old still shows
 OLD = 10  # years: a date this far before the run is more likely a birth date than part of the run
+
+
+def counts(words):
+    """Whether a column counts something: it opens with total, sum or count, or ends with a quantity word."""
+    found = re.findall(r"[a-z]+", words)
+    if not found or IDENTIFIERS.intersection(found):
+        return False
+    last = found[:-1] if found[-1] in UNITS else found
+    return found[0] in ("total", "sum", "count") or bool(last) and last[-1] in QUANTITIES
 
 
 def shown(columns, row, day=None):
@@ -328,7 +339,7 @@ def shown(columns, row, day=None):
         if value is None or isinstance(value, bool) or value == "NaN":
             return value
         if isinstance(value, (int, float, Decimal)):
-            if abs(value) >= LONG and not QUANTITY.search(words):
+            if abs(value) >= LONG and not counts(words):
                 return "[MASKED:number]"
             return str(value) if isinstance(value, Decimal) else value
         if isinstance(value, date):  # a timestamp is one too

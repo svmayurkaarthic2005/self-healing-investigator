@@ -147,7 +147,7 @@ a query depending on a masked value is usually rejected, and a timed-out revert 
 **Personal data in sample rows** is hidden by column name and by shape. All text is hidden, as are birth and
 identity columns, numbers of nine digits or more outside count and total columns, and dates over 10 years before the
 run. A recent date of birth or a short identity number under another column name still shows, as do amounts such as
-salaries.
+salaries. A column named like a count or total shows whatever number it holds.
 
 **Other.**
 - Masking is a pattern list: a secret with no known prefix or field name gets through.

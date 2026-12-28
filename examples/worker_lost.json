@@ -97,7 +97,7 @@
   "suspicious_content": [],
   "conflicting_evidence": [],
   "similar_incidents": [],
-  "summary": "Alert alrt-001 on aggregate_telemetry: rows observed 0, expected [278.1, 339.9]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
+  "summary": "Alert alrt-001 on aggregate_telemetry: rows observed 0, expected [278.1, 339.9]. The evidence does not support a single cause; see the list of missing evidence. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",

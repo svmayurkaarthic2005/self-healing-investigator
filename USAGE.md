@@ -62,7 +62,9 @@ files read once more to fingerprint them. Seconds are `wall_seconds` from the tr
 | **total** | **176** | **158** | **18** | **9** | **21** | **8175** | **1675** | **468.2** | **430.2** | |
 
 Run 1 made 20 model calls, sending 7761 prompt tokens and getting 1590 reply tokens. A model reply that fails a check
-is replaced by the template summary; in each run the model's summary was kept in 6 of the 17 reports.
+is replaced by the template summary; in each run the model's summary was kept in 6 of the 17 reports. Since
+2026-12-29 the check also accepts a component name written with a space (`daily revenue` for `daily_revenue`), so more
+summaries may be kept now; the timed runs were not repeated.
 
 **Time limit.** The slowest investigation was 65.3 s for the whole process (`app_code`, run 1, which also loaded the
 model, 42.4 s), against a limit of 15 minutes (900 s).

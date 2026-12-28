@@ -3,6 +3,16 @@
 A read-only investigator for data-platform incidents, built for the Shaastra 2027 FedEx SMART Center hackathon,
 problem "Self-Healing Platform".
 
+## Submission files
+
+| File | Where |
+|---|---|
+| Presentation | [docs/slides.pdf](docs/slides.pdf), editable [docs/slides.pptx](docs/slides.pptx) |
+| Design document | [DESIGN.md](DESIGN.md), also [docs/design.pdf](docs/design.pdf) |
+| Usage declaration | [USAGE.md](USAGE.md) |
+| Sample incidents | [incidents/](incidents/) |
+| Outputs | [examples/](examples/) (open `examples/index.html` after cloning) |
+
 ## Run everything
 
 Needs Python 3.11 or newer. From the cloned folder, on Windows:

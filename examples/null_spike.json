@@ -148,7 +148,7 @@
   "suspicious_content": [],
   "conflicting_evidence": [],
   "similar_incidents": [],
-  "summary": "Alert alrt-001 on country_report: total observed 53.0, expected [232.8, 349.2]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
+  "summary": "Alert alrt-001 on country_report: total observed 53.0, expected [232.8, 349.2]. The evidence does not support a single cause; see the list of missing evidence. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",

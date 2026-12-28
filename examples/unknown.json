@@ -199,7 +199,7 @@
   ],
   "conflicting_evidence": [],
   "similar_incidents": [],
-  "summary": "Alert alrt-001 on sales_convert: total observed 2196407.28, expected [44656.22, 66984.32]. The evidence does not support a single cause; see missing_evidence. Nothing has been applied.",
+  "summary": "Alert alrt-001 on sales_convert: total observed 2196407.28, expected [44656.22, 66984.32]. The evidence does not support a single cause; see the list of missing evidence. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",

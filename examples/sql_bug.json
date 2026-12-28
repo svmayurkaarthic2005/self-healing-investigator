@@ -157,7 +157,7 @@
   "suspicious_content": [],
   "conflicting_evidence": [],
   "similar_incidents": [],
-  "summary": "Alert alrt-001 on revenue_report: total observed 21240.95, expected [28850.54, 35261.78]. Most likely cause: change chg-001 on daily_revenue (diff of sql/daily_revenue_new.sql). Checked: undoing only this change brought the result back to normal. Confidence: medium. Nothing has been applied.",
+  "summary": "Alert alrt-001 on revenue_report: total observed 21240.95, expected [28850.54, 35261.78]. Most likely cause: change chg-001 on daily_revenue (diff of sql/daily_revenue_new.sql). Checked: undoing only this change brought the alerted number back within its expected range in the sample replay. Confidence: medium. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",

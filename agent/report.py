@@ -54,7 +54,7 @@ def _summary(verdict, confidence, winner, alert, reason):
                  f"{winner.get('change_note', 'no change could be linked')}")
     checks = []
     if winner.get("replay") == "confirmed":
-        checks.append("undoing only this change brought the result back to normal")
+        checks.append("undoing only this change brought the alerted number back within its expected range in the sample replay")
     if winner["flags"].get("error_names_object"):
         checks.append("an error record names the changed object")
     elif winner["flags"].get("explains_error"):
@@ -83,7 +83,7 @@ def explain(candidate, records, replayed):
     if candidate["flags"].get("direct_error"):
         said.append("The failed run and a log both show this error.")
     if candidate["replay"] == "confirmed":
-        said.append("Undoing only this change brought the result back to normal.")
+        said.append("Undoing only this change brought the alerted number back within its expected range in the sample replay.")
     elif candidate["replay"] == "refuted":
         said.append("Undoing this change did not fix the result.")
     else:
@@ -178,7 +178,7 @@ def measured(m):
         body += f"<p>Row comparison {_e(m['row_diff'])}.</p>"
     else:
         body += (f"<p>Whole rows: {_e(m['rows_added'])} added, {_e(m['rows_removed'])} removed. Changed rows"
-                 + (f" (matched by {_e(m['key'])}; each also counts as one removed and one added)" if m["key"] else "")
+                 + (f" (matched by {_e(m['key'])}, assumed to be the row key because it is filled and unique in both outputs; each also counts as one removed and one added)" if m["key"] else "")
                  + f": {_e(m['rows_changed'])}.</p>")
         head = {"added": m["reverted"]["columns"], "removed": m["current"]["columns"]}
         for kind, names in head.items():

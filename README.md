@@ -174,10 +174,10 @@ matches them except for the timings in the traces.
 | Condition, in order | Confidence |
 |---|---|
 | replay refuted the change | `insufficient` |
-| an error names the changed object, and replay confirmed it | `high` |
-| one of those two | `medium` |
-| no change record, but a failed run and a log show the same class of external error | `medium` |
-| time and lineage only | `insufficient` |
+| the failed run's error names the changed object, or shares two or more words with the change, and replay confirmed it | `high` |
+| one of those three: named, two shared words, replay confirmed | `medium` |
+| no change explains it, but the failed run and a log show the same class of external error | `medium` |
+| anything else (time and lineage only, or one shared word) | `insufficient` |
 
 A needed evidence source that is missing, or an unseen gap that could change the answer, caps the result at `medium`.
 A tie at the top gives `insufficient_evidence` with both candidates listed. A false alarm is reported as `medium`.

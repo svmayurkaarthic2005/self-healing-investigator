@@ -525,11 +525,15 @@ def check_diff_and_summary():
     assert "-LEFT JOIN customers" in diff and "+INNER JOIN customers" in diff
     assert diff.startswith("--- sql/daily_revenue_old.sql\n+++ sql/daily_revenue_new.sql")
     text = got["summary"]
-    for part in ("21240.95", "daily_revenue", "chg-001", "sql/daily_revenue_new.sql", "back to normal",
+    for part in ("21240.95", "daily_revenue", "chg-001", "sql/daily_revenue_new.sql", "back within its expected range",
                  "medium", "Nothing has been applied."):
         assert part in text, part
 
     page = report.render(got)
+    # replay only shows the alerted number is in range again, and the row key is a guess: the page must not say more
+    assert "back to normal" not in text + page, "a replay was said to make the whole result normal"
+    assert "back within its expected range in the sample replay" in page
+    assert "matched by order_id, assumed to be the row key" in page, "the assumed row key is not marked"
     assert page.index("<h2>What changed</h2><pre>") < page.index("<h2>Proposed change")
     assert "flags" not in page and "author&#x27;s description: &quot;Tidy up" in page
     assert all(r["text"].startswith("author's description:") for r in got["evidence_records"] if r["source"] == "changes")

@@ -185,7 +185,7 @@
   "suspicious_content": [],
   "conflicting_evidence": [],
   "similar_incidents": [],
-  "summary": "Alert alrt-001 on session_rollup: rows observed 0, expected [72.0, 88.0]. Most likely cause: change chg-001 on events_ingest (diff of sql/events_ingest_new.sql). Checked: undoing only this change brought the result back to normal and an error record names the changed object. Confidence: high. Nothing has been applied.",
+  "summary": "Alert alrt-001 on session_rollup: rows observed 0, expected [72.0, 88.0]. Most likely cause: change chg-001 on events_ingest (diff of sql/events_ingest_new.sql). Checked: undoing only this change brought the alerted number back within its expected range in the sample replay and an error record names the changed object. Confidence: high. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",

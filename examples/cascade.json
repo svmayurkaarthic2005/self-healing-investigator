@@ -176,7 +176,7 @@
   "suspicious_content": [],
   "conflicting_evidence": [],
   "similar_incidents": [],
-  "summary": "Alert alrt-001 on charge_calc: total observed 111728.75, expected [7993.76, 11990.64]. Most likely cause: change chg-001 on charge_calc (diff of sql/charge_calc_new.sql). Checked: undoing only this change brought the result back to normal. Confidence: medium. Nothing has been applied.",
+  "summary": "Alert alrt-001 on charge_calc: total observed 111728.75, expected [7993.76, 11990.64]. Most likely cause: change chg-001 on charge_calc (diff of sql/charge_calc_new.sql). Checked: undoing only this change brought the alerted number back within its expected range in the sample replay. Confidence: medium. Nothing has been applied.",
   "summary_source": "template",
   "summary_evidence": [
     "alrt-001",

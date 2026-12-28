@@ -38,6 +38,11 @@ def connect(folder):
             except duckdb.Error:
                 con.close()
                 raise BundleError(f"cannot read data/{mask(path.name)} as CSV") from None
+            # without the tzdata package (a fresh venv) DuckDB cannot hand a zoned time back to Python
+            for column, kind, *_ in con.execute(f"DESCRIBE {quote(path.stem)}").fetchall():
+                if kind == "TIMESTAMP WITH TIME ZONE":
+                    con.execute(f"ALTER TABLE {quote(path.stem)} ALTER {quote(column)} TYPE TIMESTAMP "
+                                f"USING timezone('UTC', {quote(column)})")
     con.execute("SET enable_external_access=false")
     con.execute("SET lock_configuration=true")
     return con

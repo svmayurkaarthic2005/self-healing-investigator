@@ -171,6 +171,18 @@ def check_bundles():
                                          "null_spike": "insufficient", "app_code": "medium"}[name], name
 
 
+def check_zoned_times():
+    """A fresh venv has no tzdata, so a zoned time in a CSV must not stay one: DuckDB could not return it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "data").mkdir()
+        (Path(tmp) / "data/orders.csv").write_text("id,at\n1,2026-12-23T23:30:00+05:30\n")
+        con = replay.connect(Path(tmp).resolve())
+        kind = con.execute('DESCRIBE "orders"').fetchall()[1][1]
+        assert kind == "TIMESTAMP", ("a zoned column needs tzdata to fetch", kind)
+        assert str(con.execute('SELECT "at" FROM "orders"').fetchone()[0]) == "2026-12-23 18:00:00", "kept in UTC"
+        con.close()
+
+
 def check_replay_safety():
     """A bundle query cannot read local files, and only one SELECT is accepted."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -1338,7 +1350,8 @@ def check_proposals():
             for q in queries:  # the ones over bundle files must run and return something
                 if "read_json_auto('" in q:
                     q = q.replace("read_json_auto('", f"read_json_auto('{folder.as_posix()}/")
-                    assert duckdb.connect().execute(q).fetchall(), (name, q)
+                    got_rows = duckdb.connect().execute(f"CREATE TABLE got AS {q.rstrip(';')}; SELECT count(*) FROM got")
+                    assert got_rows.fetchone()[0], (name, q)
 
     p = got["rate_limit"]
     assert p["type"] == "wait" and "2026-12-24T00:00:06" in p["proposed_value"], p
@@ -2345,7 +2358,7 @@ if __name__ == "__main__":
     for check in (check_groq, check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
-                  check_replay_safety, check_rejected_replay, check_gaps,
+                  check_zoned_times, check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,
                   check_triage, check_baseline_and_score, check_held_out):
         check()

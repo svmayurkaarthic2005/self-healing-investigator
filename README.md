@@ -371,6 +371,14 @@ is still 0 of 6. Two further general rules, added afterwards, changed no count: 
 configuration holds the answer back, and an outage starts at the service that logged it when the job's error names it.
 These six are no longer unseen.
 
+**Six more, with the rules frozen.** Another temporary chat was given the same request, and the set was scored once at
+`8ad24c2`, with no change to the code before or after. With nothing hidden the agent got **2 of the 6 fully right** (a
+role revocation and a false alarm). Over the 30 runs it had 7 correct, 18 correct_abstain, 3 unexplained_abstain,
+0 confident_wrong and 2 other. It blamed no wrong change, but it abstained on two incidents that had a findable cause
+(a filter regression and a change beside a harmless one), and on an outage it gave the right verdict at `medium` but
+named the job and not the outside service as where it started. The baseline was not run. A set this small says little
+either way.
+
 How to read this honestly:
 
 - **"Claims without evidence" checks the ids only.** It counts claims that cite no record or an unknown one, not
@@ -387,7 +395,7 @@ How to read this honestly:
 
 ## Limits
 
-- Synthetic incidents, made by us except the ten that AI models wrote. None comes from a real platform.
+- Synthetic incidents, made by us except the sixteen that AI models wrote. None comes from a real platform.
 - The ten original incidents give no criticality or SLA, so their severity is `unassessed`, could be SEV1. The six
   added later give both.
 - A time limit cut by a config change is not linked to the timeout it causes. `stalled_load` is now reported as

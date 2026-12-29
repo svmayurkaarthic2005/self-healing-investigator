@@ -1240,6 +1240,48 @@ def check_change_the_job_ran_well_after_is_not_blamed():
     assert got["verdict"] == "root_cause_found", got["candidates"]
 
 
+def one_read(error, parts, changes=(), logs=None):
+    """A job that reads one component ran well, then failed with this error."""
+    source, job = parts
+    runs = [{"id": f"run-{d}", "time": f"2026-11-{d}T02:00:00Z", "component": job,
+             "status": "failed" if d == "05" else "success", "rows": None if d == "05" else 100,
+             "error": {"category": "x", "column": None, "text": error} if d == "05" else None} for d in ("04", "05")]
+    files = {f"logs/{source}.log": f"2026-11-05T01:59:50Z WARN {logs}"} if logs else None
+    with tempfile.TemporaryDirectory() as tmp:
+        return investigate(small_bundle(Path(tmp), {source: ("table", []), job: ("job", [source])}, runs, changes,
+                                        [f"2026-11-05T02:00:01Z ERROR {error}"], files))
+
+
+def check_change_on_what_a_job_reads_can_be_linked():
+    """A table has no runs of its own: a change on it is tied to the failed run of a job that reads it."""
+    parts = ("parcel_scans", "manifest_build")
+    error = "SELECT permission denied on parcel_scans for role batch_loader"
+    change = {"id": "c-9", "time": "2026-11-04T22:00:00Z", "component": "parcel_scans", "kind": "permission",
+              "summary": "Remove read access from batch_loader during cleanup",
+              "object": "batch_loader SELECT on parcel_scans"}
+    got = one_read(error, parts, [change])
+    assert got["verdict"] == "root_cause_found" and got["first_component"] == "parcel_scans", got["candidates"]
+    assert got["candidates"][0]["change_id"] == "c-9" and got["confidence"] == "medium", got["candidates"]
+    for other, why in (({"summary": "Grant read access to batch_loader on the scans"}, "a grant"),
+                       ({"summary": "Tidy the viewer list", "object": "report_viewer"}, "another role"),
+                       ({"time": "2026-11-03T22:00:00Z"}, "before the last good run")):
+        got = one_read(error, parts, [{**change, **other}])
+        assert not (got["verdict"] == "root_cause_found" and got["candidates"][0]["change_id"] == "c-9"), why
+    # the run's error must name what was changed: a log line that does is not enough
+    got = one_read("permission denied", parts, [change], logs=error)
+    assert not (got["verdict"] == "root_cause_found" and got["candidates"][0]["change_id"] == "c-9"), got["candidates"]
+
+
+def check_component_named_in_words_is_recognised():
+    """An error says "Carrier gateway" for carrier_gateway, which logged the same trouble itself."""
+    parts = ("carrier_gateway", "shipment_ingest")
+    error = "Carrier gateway returned HTTP 429 rate limit response"
+    got = one_read(error, parts, logs="HTTP 429 rate limit response")
+    assert got["first_component"] == "carrier_gateway", (got["first_component"], got["candidates"])
+    got = one_read(error, parts)  # it logged nothing: the job's word alone does not move the fault
+    assert got["first_component"] == "shipment_ingest", got["candidates"]
+
+
 def check_access_edit_in_configuration_is_not_cleared():
     """A role or grant edited as configuration, in other words than the error, is not "no change did this"."""
     error = "permission denied while reading the source"
@@ -2750,6 +2792,7 @@ if __name__ == "__main__":
                   check_run_with_no_value_is_not_a_good_run, check_permission_change_upstream_is_not_cleared,
                   check_model_screen_reads_what_the_model_reads,
                   check_downstream_claim_needs_complete_lineage,
+                  check_change_on_what_a_job_reads_can_be_linked, check_component_named_in_words_is_recognised,
                   check_change_in_the_wrong_direction_is_not_blamed, check_direction_is_not_taken_from_logs_or_other_numbers,
                   check_change_the_job_ran_well_after_is_not_blamed,
                   check_outage_starts_at_the_service_that_logged_it, check_access_edit_in_configuration_is_not_cleared,

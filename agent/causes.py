@@ -190,6 +190,12 @@ def readable(records):
     return [r for r in ({**r, "text": cut(r["text"])} for r in records if is_error(r)) if r["text"]]
 
 
+def in_words(r, component):
+    """Named by id, or with its parts written apart: "Carrier gateway" for carrier_gateway."""
+    parts = [p for p in re.split(r"[_-]", component) if p]
+    return names(r, component) or (len(parts) > 1 and names({"text": re.sub(r"[_-]", " ", r["text"])}, " ".join(parts)))
+
+
 def names(r, obj):
     return bool(obj) and re.search(rf"(?<![\w]){re.escape(obj)}(?![\w])", r["text"], re.I) is not None
 
@@ -251,7 +257,7 @@ def words(text):
 
 
 def explains(bundle, change, errors):
-    """(shared words, error ids) if the change explains why its own component started failing, else None.
+    """(shared words, error ids) if the change explains why a job started failing: its own component, or one reading it, else None.
 
     Only the run's own error counts, because log text can be forged. The change must sit between the last
     successful run and the first failure whose error shares a word with it.
@@ -260,24 +266,33 @@ def explains(bundle, change, errors):
         return None
     component = change["component"]
     note_text, obj = cut(change.get("summary") or ""), change.get("object") or ""
-    good = first = shared = None
-    for run in runs_of(bundle, component):
-        if run["status"] == "success":
-            good, first = run, None
-        elif first is None:
-            said, error = without_copies(note_text, cut((run.get("error") or {}).get("text") or ""))
-            if found := (words(f"{obj} {said}") - words(component)) & words(error):
-                first, shared = run, found
-    if not (good and first and ts(good["time"]) < ts(change["time"]) <= ts(first["time"])):
-        return None
-    failure = next((r for r in errors if r["id"] == first["id"]), None)
-    if not failure:
-        return None
-    kind = classify(failure["text"])[0]
-    ids = [r["id"] for r in errors
-           if r["id"] == first["id"] or (r["source"] == "logs" and r["component"] == component
-                                         and classify(r["text"])[0] == kind)]
-    return sorted(shared), ids, kind
+    # a table or an API has no runs: the failed runs of the jobs that read it are used, and only where the run's own
+    # error names what was changed
+    own = bool(runs_of(bundle, component))
+    jobs = [component] if own else sorted({r["component"] for r in bundle["runs"]
+                                           if depends(bundle, r["component"], component)})
+    for job in jobs:
+        good = first = shared = None
+        for run in runs_of(bundle, job):
+            if run["status"] == "success":
+                good, first = run, None
+            elif first is None:
+                said, error = without_copies(note_text, cut((run.get("error") or {}).get("text") or ""))
+                if not own and not names({"text": error}, component):
+                    continue
+                if found := (words(f"{obj} {said}") - words(component) - words(job)) & words(error):
+                    first, shared = run, found
+        if not (good and first and ts(good["time"]) < ts(change["time"]) <= ts(first["time"])):
+            continue
+        failure = next((r for r in errors if r["id"] == first["id"]), None)
+        if not failure:
+            continue
+        kind = classify(failure["text"])[0]
+        ids = [r["id"] for r in errors
+               if r["id"] == first["id"] or (r["source"] == "logs" and r["component"] == job
+                                             and classify(r["text"])[0] == kind)]
+        return sorted(shared), ids, kind
+    return None
 
 
 # what a setting gives more of, and the error that says there was too little. Not concurrency, batch size or retries:
@@ -381,7 +396,7 @@ def candidates(bundle, records):
     for (name, component), ids in sorted(standalone.items()):
         ran = [r for r in errors if r["id"] in ids and r["source"] == "runs"]
         behind = [u for n, u in standalone if n == name and u != component and depends(bundle, component, u)
-                  and any(names(r, u) for r in ran)]
+                  and any(in_words(r, u) for r in ran)]
         if len(behind) == 1:
             standalone[(name, behind[0])] += standalone.pop((name, component))
             showed[(name, behind[0])] = [component, *showed.pop((name, component), [])]

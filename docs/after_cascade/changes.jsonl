@@ -1,0 +1,3 @@
+{"id": "chg-001", "time": "2026-12-23T22:10:00Z", "component": "charge_calc", "kind": "sql", "summary": "Refresh the rate card", "object": "charge_calc.sql", "old_file": "sql/charge_calc_old.sql", "new_file": "sql/charge_calc_new.sql", "event_id": "evt-501"}
+{"id": "chg-002", "time": "2026-12-23T22:15:00Z", "component": "charge_calc", "kind": "code", "summary": "Deploy charge_calc v2", "object": "charge_calc.sql", "old_file": null, "new_file": null, "event_id": "evt-501"}
+{"id": "chg-003", "time": "2026-12-23T23:10:00Z", "component": "billing_summary", "kind": "config", "summary": "Update the job owner label", "object": "owner", "old_file": null, "new_file": null, "event_id": "evt-502"}

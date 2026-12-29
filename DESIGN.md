@@ -108,7 +108,7 @@ there, and one prompt (with one retry) to the local model. No connector, no shel
 `run.py --decide` records `approve`, `reject` or `investigate`, with a name and a reason, bound to the report's
 SHA-256. It is refused if the report or inputs changed, a decision exists, or approval is asked for anything but
 `root_cause_found`. `investigate` allows three rounds, then names whom to escalate to. Nothing is applied. The name is
-whatever was typed: **there is no authentication**.
+whatever was typed: **there is no authentication**. `--verify` checks a later export.
 
 ## 9. Results on incidents the rules were not built on
 

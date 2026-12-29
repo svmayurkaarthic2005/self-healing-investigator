@@ -297,7 +297,7 @@ def replay(bundle, records, found, kept=None):
             continue
         good = "error" not in got and in_range(got[metric], bounds) and got != outputs["bad"]
         entry["status"] = results[candidate["id"]] = "confirmed" if good else "refuted"
-        entry["expected_range"] = bounds
+        entry["expected_range"], entry["metric"] = bounds, metric
         entry["id"] = f"replay:revert:{candidate['id']}"
         evidence.append(record(entry["id"], "replay", target, bad_run["time"], candidate["id"], entry["status"], None,
                                f"reverting only {candidate['id']} gives {json.dumps(got)}; expected {metric} in {bounds}"))

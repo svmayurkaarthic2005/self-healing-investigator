@@ -27,6 +27,8 @@ Run the setup below, start the [web page](#web-page-optional) and open `http://1
 4. `null_spike`: insufficient evidence, with what to collect next under **Still unknown**.
 5. `cascade` again with **Leave out evidence: changes**: it says what it could not see instead of naming a cause.
 
+In the terminal, [Check a repair](#check-a-repair) compares a later export with the `cascade` report.
+
 What the tool cannot do is listed under [Limits](#limits).
 
 ## Run everything
@@ -88,6 +90,20 @@ After `investigate`, run the next round. It reads the bundle again and says what
 ```
 
 Each decision is saved once, next to its report. Approve works only for `root_cause_found`. Nothing is applied.
+
+## Check a repair
+
+After someone has repaired the fault, export the bundle again and check it against the report. `.venv` and
+`out/cascade.json` come from `run_all`; without it, use your own `python` and run `incidents/cascade` first.
+
+```powershell
+.venv\Scripts\python run.py docs/after_cascade --verify out/cascade.json
+```
+
+It answers `recovered`, `not_recovered` or `cannot_tell` for each alerted component and everything downstream, from the
+latest run after the alert. No later run means `cannot_tell`. The export's `alert.json` must be the one the report was
+built on. It only reads, and it shows what the export records, not what brought it about.
+[docs/after_cascade](docs/after_cascade) is a later export **we wrote** to show the command; no repair was made.
 
 ## Web page (optional)
 

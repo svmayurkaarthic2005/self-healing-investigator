@@ -8,13 +8,14 @@ from pathlib import Path
 from time import perf_counter
 
 from agent import causes, evidence, model, report, severity
-from agent.decision import ROOT, ROUNDS, changed_inputs, decide, escalation, loop_entry, sent_back
+from agent.decision import ROOT, ROUNDS, changed_inputs, decide, escalation, loop_entry, read_report, sent_back
 from agent.gaps import cap, could_not_see, gaps, would_change
 from agent.group import group, impact as downstream_impact, timeline
 from agent.load import CALLS, BundleError, load
 from agent.mask import mask
 from agent.replay import NOTE, compare_days, measure
 from agent.triage import closure, triage
+from agent.verify import verify
 
 
 def from_project(folder):
@@ -258,6 +259,7 @@ def main():
     p.add_argument("--expect-sha", help="refuse if the report's SHA-256 differs (with --decide)")
     p.add_argument("--question", help="what should be checked (with --decide ... investigate)")
     p.add_argument("--again", metavar="REPORT", help="run the next round for a report that was sent back")
+    p.add_argument("--verify", metavar="REPORT", help="incident is a later export: did the alerted numbers come back?")
     p.add_argument("--no-model", action="store_true", help="skip Ollama; a template writes the summary")
     p.add_argument("--hide", choices=["logs", "runs", "changes", "lineage"], help="withhold one evidence source")
     p.add_argument("--checks", choices=["on", "off"], default="on", help="off: baseline, the model decides without the rules (default: on)")
@@ -282,6 +284,20 @@ def main():
         p.error("give an incident folder, or --decide")
     if not os.path.isdir(args.incident):
         p.error(f"not a folder: {args.incident}")
+    if args.verify:
+        try:
+            result = verify(read_report(Path(args.verify))[0], args.incident)
+        except BundleError as e:
+            sys.exit(str(e))
+        except ValueError as e:
+            print(f"refused: {mask(str(e))}", file=sys.stderr)
+            sys.exit(2)
+        except (OSError, KeyError, TypeError) as e:
+            sys.exit(f"bad input or failure: {type(e).__name__}: {mask(str(e))}")
+        for check in result["checks"]:
+            print(f"{check['component']}: {check['outcome']} ({check['seen']})")
+        print(f"{result['outcome']}. This is what the later export records; it does not show what brought it about.")
+        return
     if args.again:
         try:
             path = again(args.incident, args.again, not args.no_model)

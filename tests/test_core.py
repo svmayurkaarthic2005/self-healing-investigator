@@ -1177,6 +1177,61 @@ def check_a_message_alone_does_not_clear_a_change():
         assert investigate(folder)["verdict"] == "root_cause_found"
 
 
+def check_verify_repair():
+    """A later export says whether the alerted numbers came back. Anything not seen is "cannot tell"."""
+    from agent.verify import verify
+
+    parts = {"loader": ("job", []), "packer": ("job", ["loader"]), "digest": ("job", ["packer"])}
+
+    def run(day, component, rows, status="success"):
+        return {"id": f"run-{component}-{day}", "time": f"2026-11-{day}T02:00:00Z", "component": component,
+                "status": status, "rows": rows, "error": None}
+
+    then = [run("04", "packer", 100), run("04", "digest", 100), run("05", "packer", 0, "failed")]
+    alert = {"signal": "job_failed", "metric": "rows", "observed": 0, "expected_range": [90, 110],
+             "component": "packer"}
+    with tempfile.TemporaryDirectory() as tmp:
+        def bundle(name, runs):
+            (Path(tmp) / name).mkdir()
+            return small_bundle(Path(tmp) / name, parts, runs, alert=alert)
+
+        package = investigate(bundle("then", then))
+        cases = (("nothing_later", [], "cannot_tell"),
+                 ("back", [run("06", "packer", 101), run("06", "digest", 99)], "recovered"),
+                 ("short", [run("06", "packer", 12), run("06", "digest", 99)], "not_recovered"),
+                 ("failed", [run("06", "packer", 101, "failed"), run("06", "digest", 99)], "not_recovered"),
+                 ("below_unseen", [run("06", "packer", 101)], "cannot_tell"),
+                 ("below_failed", [run("06", "packer", 101), run("06", "digest", 99, "failed")], "not_recovered"),
+                 ("no_number", [run("06", "packer", None), run("06", "digest", 99)], "cannot_tell"),
+                 ("untimed", [run("06", "packer", 101), run("06", "digest", 99),
+                              {**run("07", "packer", 0, "failed"), "time": None}], "cannot_tell"))
+        for name, later, want in cases:
+            got = verify(package, bundle(name, then + later))
+            assert got["outcome"] == want, (name, got)
+        try:
+            verify({**package, "verdict": "false_alarm"}, Path(tmp) / "back")
+            raise AssertionError("a false alarm has no repair to check")
+        except ValueError:
+            pass
+        try:
+            wider = bundle("wider", then)
+            (wider / "alert.json").write_text((wider / "alert.json").read_text().replace("110", "999"))
+            verify(package, wider)
+            raise AssertionError("a changed expected range was accepted")
+        except ValueError:
+            pass
+
+    cascade = investigate(ROOT / "incidents/cascade")
+    assert verify(cascade, ROOT / "incidents/cascade")["outcome"] == "cannot_tell"
+    assert verify(cascade, ROOT / "docs/after_cascade")["outcome"] == "recovered"
+
+
+def check_replay_numbers_are_on_the_first_screen():
+    """"Back within range" alone asks to be trusted: the two numbers and the range are beside it."""
+    first = report.render(investigate(ROOT / "incidents/cascade")).split("<h2>")[0]
+    assert "total 111728.75 with the change, 11172.875 without it, expected [7993.76, 11990.64]" in first
+
+
 def check_one_shared_word():
     """One word is not enough to blame the change, nor to rule it out in favour of an outside cause."""
     got, by_id, text = upload_failure({"c-1": ONE_WORD})
@@ -2432,7 +2487,7 @@ if __name__ == "__main__":
     for check in (check_groq, check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_permission_change_is_not_cleared_by_wording, check_hidden_lineage_does_not_clear_a_change_elsewhere,
-                  check_a_message_alone_does_not_clear_a_change,
+                  check_a_message_alone_does_not_clear_a_change, check_verify_repair, check_replay_numbers_are_on_the_first_screen,
                   check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_zoned_times, check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,

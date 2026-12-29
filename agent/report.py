@@ -96,7 +96,13 @@ def explain(candidate, records, replayed):
     if candidate["flags"].get("direct_error"):
         said.append("The failed run and a log both show this error.")
     if candidate["replay"] == "confirmed":
-        said.append("Undoing only this change brought the alerted number back within its expected range in the sample replay.")
+        row = next((r for r in replayed["reverts"] if r["candidate"] == candidate["id"]), {})
+        metric = row.get("metric")
+        before = replayed.get("baselines", {}).get("bad", {}).get("replayed", {}).get(metric)
+        numbers = "" if before is None else (f" ({metric} {before} with the change, {row['replayed'][metric]} without it, "
+                                             f"expected {row['expected_range']})")
+        said.append("Undoing only this change brought the alerted number back within its expected range in the sample "
+                    f"replay{numbers}.")
     elif candidate["replay"] == "refuted":
         said.append("Undoing this change did not fix the result.")
     else:

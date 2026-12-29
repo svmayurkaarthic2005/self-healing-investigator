@@ -345,6 +345,19 @@ and renamed, sample rows, warnings, and what was not checked. It never changes t
   one for `sh`, because they escape it differently.
 - `examples/` holds the reports, traces and index made by `run_all --no-model --copy-to examples`.
 
-## 25. Not yet specified
+## 25. Checking a repair
+
+`run.py <later export> --verify <report>` reads and writes nothing else.
+
+- Refused when the report was edited, when it found a false alarm, or when the export's `alert.json` differs from the
+  one the report was built on.
+- Checked: each alerted component, and each component the report put downstream. The latest run after the alert
+  decides.
+- An alerted component is `recovered` when that run succeeded and the alert's metric is inside its expected range;
+  a downstream one when that run succeeded. A failed run or a value outside the range is `not_recovered`.
+- No later run, no value, another status, or a run with no time: `cannot_tell`.
+- The answer is `not_recovered` if any component is, else `cannot_tell` if any is, else `recovered`.
+
+## 26. Not yet specified
 
 - Whether `--hide` may be repeated. One value is accepted.

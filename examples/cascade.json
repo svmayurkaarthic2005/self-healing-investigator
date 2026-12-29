@@ -318,6 +318,7 @@
           7993.76,
           11990.64
         ],
+        "metric": "total",
         "id": "replay:revert:evt-501"
       }
     ]

@@ -3,7 +3,7 @@ import { plain } from './plain.js'
 
 const SOURCES = ['logs', 'runs', 'changes', 'lineage']
 const VERDICT = { root_cause_found: 'Root cause found', insufficient_evidence: 'Insufficient evidence',
-                  false_alarm: 'False alarm' }
+                  false_alarm: 'False alarm', none: 'Not investigated' }
 // a shape beside each verdict, so it does not rest on colour alone
 const ICON = { root_cause_found: '●', insufficient_evidence: '?', false_alarm: '✓', none: '○' }
 const folderOf = (report) => report.input_folder.split(/[\\/]/).pop()
@@ -133,6 +133,7 @@ export default function App() {
   const latest = (list) => list.reduce((best, r) => (!best || r.round > best.round ? r : best), null)
   const mine = reportsOf(current)
   const report = mine.find((r) => r.name === picked) ?? latest(mine)
+  const verdictOf = (name) => latest(reportsOf(name))?.verdict ?? 'none'
 
   function choose(name) {
     setIncident(name)
@@ -164,15 +165,26 @@ export default function App() {
 
       <nav aria-label="Incidents">
         <h2>Incidents <span className="count">{state.incidents.length}</span></h2>
+        {/* the key and the count of each verdict, so each row needs only its symbol and name */}
+        <ul className="legend">
+          {Object.keys(ICON).map((verdict) => {
+            const count = state.incidents.filter((name) => verdictOf(name) === verdict).length
+            return count > 0 && (
+              <li key={verdict}>
+                <span className={`mark ${verdict}`} aria-hidden="true">{ICON[verdict]}</span>
+                {VERDICT[verdict]} <span className="count">{count}</span>
+              </li>
+            )
+          })}
+        </ul>
         {state.incidents.map((name) => {
-          const last = latest(reportsOf(name))
+          const verdict = verdictOf(name)
           return (
-            <button key={name} className={name === current ? 'item active' : 'item'} onClick={() => choose(name)}>
-              <span>{name}</span>
-              <small className={`dot ${last?.verdict ?? 'none'}`}>
-                <span aria-hidden="true">{ICON[last?.verdict ?? 'none']} </span>
-                {last ? VERDICT[last.verdict] : 'not investigated'}
-              </small>
+            <button key={name} className={name === current ? 'item active' : 'item'} onClick={() => choose(name)}
+                    title={VERDICT[verdict]} aria-current={name === current || undefined}>
+              <span className={`mark ${verdict}`} aria-hidden="true">{ICON[verdict]}</span>
+              <span className="name">{name}</span>
+              <span className="sr-only">{VERDICT[verdict]}</span>
             </button>
           )
         })}
@@ -180,21 +192,12 @@ export default function App() {
 
       <main>
         <section className="bar">
-          <strong>{current}</strong>
-          {report && (
-            <a className="button" href={`/reports/${report.name}.html`} download={`${report.name}.html`}>
-              Download report
-            </a>
-          )}
-          <button className="primary" disabled={!!busy}
-                  onClick={() => act('Investigating', '/api/run', { incident: current, model, hide })}>
-            Investigate
-          </button>
+          <h2>{current}</h2>
           <div className="options">
-            <span>Used when you press Investigate:</span>
+            <span>Next run:</span>
             <label>
               <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
-              {state.groq ? 'Write the summary with Groq (records leave this machine)' : 'Write the summary with the local model'}
+              {state.groq ? 'Summary by Groq (records leave this machine)' : 'Summary by the local model'}
             </label>
             <label>
               Leave out evidence
@@ -203,6 +206,17 @@ export default function App() {
                 {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
+          </div>
+          <div className="actions">
+            {report && (
+              <a className="button" href={`/reports/${report.name}.html`} download={`${report.name}.html`}>
+                Download report
+              </a>
+            )}
+            <button className="primary" disabled={!!busy}
+                    onClick={() => act('Investigating', '/api/run', { incident: current, model, hide })}>
+              Investigate
+            </button>
           </div>
         </section>
 
@@ -286,9 +300,11 @@ export default function App() {
                         model={model} answered={mine.some((r) => r.round > report.round)} />
             </div>
 
-            <h2>Full report</h2>
-            <iframe ref={frame} title="Full report" key={report.name + report.sha + report.status}
-                    src={`/reports/${report.name}.html`} />
+            <section>
+              <h2>Full report</h2>
+              <iframe ref={frame} title="Full report" key={report.name + report.sha + report.status}
+                      src={`/reports/${report.name}.html`} />
+            </section>
           </>
         )}
       </main>

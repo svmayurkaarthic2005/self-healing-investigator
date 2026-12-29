@@ -1207,6 +1207,28 @@ def check_change_in_the_wrong_direction_is_not_blamed():
         assert got["verdict"] == want, (summary, got["verdict"], got["candidates"])
 
 
+def check_direction_is_not_taken_from_logs_or_other_numbers():
+    """A log line cannot take the blame off a change, and a "from N to M" about something else is not read."""
+    raised = {"id": "c-9", "time": "2026-11-04T22:00:00Z", "component": "label_print", "kind": "config",
+              "summary": "Raise the worker memory from 2 GB to 8 GB", "object": "worker_memory"}
+    error = "worker memory quota check failed"  # does not say that anything ran out
+    parts = {"carrier_feed": ("api", []), "label_print": ("job", ["carrier_feed"])}
+    runs = [{"id": f"run-{d}", "time": f"2026-11-{d}T02:00:00Z", "component": "label_print",
+             "status": "failed" if d == "05" else "success", "rows": None if d == "05" else 100,
+             "error": {"category": "x", "column": None, "text": error} if d == "05" else None} for d in ("04", "05")]
+    logs = [f"2026-11-05T02:00:01Z ERROR {error}: out of memory"]
+    with tempfile.TemporaryDirectory() as tmp:
+        got = investigate(small_bundle(Path(tmp), parts, runs, [raised], logs))
+    assert got["verdict"] == "root_cause_found", ("a log line took the blame off", got["candidates"])
+
+    oom = "worker ran out of memory"
+    for summary, name in (("Raise the batch size from 1 to 5 to use spare worker memory", "batch_size"),
+                          ("Memory: retries from 1 to 3, worker memory from 8 to 2", "worker_memory"),
+                          ("Raise the worker memory from 2 GB to 8", "worker_memory")):
+        got = one_failed_run(oom, [{**raised, "summary": summary, "object": name}])
+        assert not any(c["flags"].get("cannot") for c in got["candidates"]), (summary, got["candidates"])
+
+
 def check_change_the_job_ran_well_after_is_not_blamed():
     """The job succeeded with the change in place, so naming its object is not enough to blame it."""
     change = {"id": "c-9", "time": "2026-11-03T22:00:00Z", "component": "label_print", "kind": "config",
@@ -2728,7 +2750,8 @@ if __name__ == "__main__":
                   check_run_with_no_value_is_not_a_good_run, check_permission_change_upstream_is_not_cleared,
                   check_model_screen_reads_what_the_model_reads,
                   check_downstream_claim_needs_complete_lineage,
-                  check_change_in_the_wrong_direction_is_not_blamed, check_change_the_job_ran_well_after_is_not_blamed,
+                  check_change_in_the_wrong_direction_is_not_blamed, check_direction_is_not_taken_from_logs_or_other_numbers,
+                  check_change_the_job_ran_well_after_is_not_blamed,
                   check_outage_starts_at_the_service_that_logged_it, check_access_edit_in_configuration_is_not_cleared,
                   check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_zoned_times, check_replay_safety, check_rejected_replay, check_gaps,

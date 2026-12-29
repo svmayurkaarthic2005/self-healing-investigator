@@ -292,16 +292,20 @@ DENIED = r"permission denied|access denied|not authori[sz]ed|forbidden|\b403\b"
 
 def gave_more_room(change, error):
     """Did the change raise the very limit this error says was too low? Recorded values outrank the author's note."""
-    name = f"{change.get('object') or ''} {change.get('summary') or ''}".replace("_", " ")
-    if not any(re.search(setting, name, re.I) and re.search(said, error, re.I) for setting, said in ROOM):
-        return False
+    said = cut(change.get("summary") or "")
+    name = (change.get("object") or said).replace("_", " ")
     old, new = change.get("old_value"), change.get("new_value")
     if old is None or new is None:
-        found = re.search(r"\bfrom (\d+(?:\.\d+)?) ?([a-z]*) to (\d+(?:\.\d+)?) ?([a-z]*)",
-                          cut(change.get("summary") or ""), re.I)
-        if not found or (found[2] and found[2].lower() != found[4].lower()):  # 512 MB to 2 GB: not compared
+        found = list(re.finditer(r"\bfrom (\d+(?:\.\d+)?) ?([a-z]*) to (\d+(?:\.\d+)?) ?([a-z]*)", said, re.I))
+        # one pair of numbers only, and 512 MB to 2 GB or 2 GB to 8 are not compared
+        if len(found) != 1 or (found[0][2] and found[0][2].lower() != found[0][4].lower()):
             return False
-        old, new = found[1], found[3]
+        old, new = found[0][1], found[0][3]
+        name += " " + said[:found[0].start()]  # the numbers must be about the limit, not about something after it
+        if re.search(r"batch|retr|concurren|parallel", name, re.I):
+            return False
+    if not any(re.search(setting, name, re.I) and re.search(ran_out, error, re.I) for setting, ran_out in ROOM):
+        return False
     try:
         return float(new) > float(old)
     except (TypeError, ValueError):
@@ -311,11 +315,11 @@ def gave_more_room(change, error):
 def cannot_cause(change, error):
     """Why this change does not fit the failure, or None. It only ever lowers blame: nothing is cleared by it."""
     if change["kind"] in ("config", "infra") and gave_more_room(change, error):
-        return "it raised the limit that the error says was exceeded"
+        return "by its recorded values or its own description, it raised the limit that the error says was exceeded"
     note_text = cut(change.get("summary") or "")
     if (change["kind"] == "permission" and re.search(DENIED, error, re.I) and re.match(r"(grant|add)\b", note_text, re.I)
             and not re.search(r"revok|remov|den[iy]|replac|narrow|restrict|rotat|instead", note_text, re.I)):
-        return "it only granted access, and the error is that access was refused"
+        return "its description says it only granted access, and the error is that access was refused"
     return None
 
 
@@ -351,7 +355,8 @@ def candidates(bundle, records):
                               "evidence": ids})
             continue
         explained.update(naming)
-        error = " ".join(r["text"] for r in errors if r["id"] in naming or r["id"] in matched)
+        error = " ".join(r["text"] for r in errors  # the run's own error only: a log line can be forged
+                         if r["source"] == "runs" and (r["id"] in naming or r["id"] in matched))
         cannot = [cannot_cause(c, error) for c in group]
         primary = next((c for c in group if c.get("old_file")), group[0])
         found.append({"id": event, "type": "change", "change_id": primary["id"], "component": primary["component"],

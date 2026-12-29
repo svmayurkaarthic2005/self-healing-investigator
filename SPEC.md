@@ -146,7 +146,7 @@ confirmed replay, gives high; any one of those three gives medium; an errors-onl
 a failed run and a log gives medium; otherwise insufficient. `missing` coverage on a needed source, or a conflict in
 cited records, caps at medium. A tie at the top gives `insufficient_evidence`. An errors-only candidate is
 insufficient when the change history is missing. Without a confirmed replay, a change stays insufficient when it
-raised the very limit the error says was exceeded, or only granted access before access was refused.
+raised the very limit the run's error says was exceeded, or only granted access before access was refused.
 
 A record is admissible only from the alert component or upstream of it, after that component's last good run.
 Readings used by the code:

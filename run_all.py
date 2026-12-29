@@ -67,6 +67,7 @@ def main():
     p.add_argument("--no-model", action="store_true", help="do not ask Ollama, even if it answers")
     p.add_argument("--copy-to", type=Path, help="also copy the reports, traces and index there, such as examples/")
     args = p.parse_args()
+    model.load_env()
     if not args.folder.is_dir():
         sys.exit(f"not a folder: {mask(str(args.folder))}")
     bundles = [args.folder] if (args.folder / "alert.json").is_file() else sorted(

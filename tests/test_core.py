@@ -3080,6 +3080,22 @@ def check_env_file():
     finally:
         os.environ.clear()
         os.environ.update(saved)
+    # run_all says where records go, so it must read .env before it says so
+    import run_all
+    said, real = [], (model.load_env, run_all.model_answers, sys.argv)
+
+    def stop():
+        said.append("notice")
+        raise SystemExit(0)
+    model.load_env, run_all.model_answers = lambda: said.append("env"), stop
+    sys.argv = ["run_all.py", str(ROOT / "incidents")]
+    try:
+        run_all.main()
+    except SystemExit:
+        pass
+    finally:
+        model.load_env, run_all.model_answers, sys.argv = real
+    assert said == ["env", "notice"], said
     assert ".env" in (ROOT / ".gitignore").read_text(encoding="utf-8").split(), ".env could be committed"
 
 

@@ -73,8 +73,12 @@ def groq():
     return os.environ.get("INVESTIGATOR_MODEL") == "groq"
 
 
+def groq_model():
+    return os.environ.get("INVESTIGATOR_GROQ_MODEL") or GROQ_MODEL
+
+
 def name():
-    return GROQ_MODEL if groq() else MODEL
+    return groq_model() if groq() else MODEL
 
 
 def call_groq(text, timeout, num_predict=800):
@@ -83,9 +87,13 @@ def call_groq(text, timeout, num_predict=800):
     # checked here because http.client quotes a bad header value, the key, in the error that reaches the trace
     if not re.fullmatch(r"[\w-]+", key):
         raise OSError("GROQ_API_KEY is not set, or holds characters a key does not have")
-    body = json.dumps({"model": GROQ_MODEL, "messages": [{"role": "user", "content": text}], "temperature": 0,
-                       "seed": 42, "response_format": {"type": "json_object"}, "reasoning_effort": "low",
-                       "max_completion_tokens": num_predict + 1024}).encode()  # reasoning tokens count too
+    effort = os.environ.get("INVESTIGATOR_GROQ_EFFORT") or "low"
+    room = {"low": 1024, "medium": 4096, "high": 8192}.get(effort)  # reasoning tokens count against the reply
+    if not room:
+        raise OSError("INVESTIGATOR_GROQ_EFFORT must be low, medium or high")
+    body = json.dumps({"model": groq_model(), "messages": [{"role": "user", "content": text}], "temperature": 0,
+                       "seed": 42, "response_format": {"type": "json_object"}, "reasoning_effort": effort,
+                       "max_completion_tokens": num_predict + room}).encode()
     request = urllib.request.Request(GROQ_URL, body, {"Content-Type": "application/json",
                                                       "Authorization": f"Bearer {key}",
                                                       "User-Agent": "incident-investigator"})

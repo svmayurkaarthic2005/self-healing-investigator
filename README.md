@@ -66,7 +66,9 @@ $env:GROQ_API_KEY = "<your key>"
 .venv\Scripts\python run.py incidents/sql_bug
 ```
 
-It uses `openai/gpt-oss-20b`. The model still only words the summary and orders equal candidates. We have checked the
+It uses `openai/gpt-oss-20b` at low reasoning effort. `INVESTIGATOR_GROQ_MODEL` picks another model, for example
+`openai/gpt-oss-120b`, and `INVESTIGATOR_GROQ_EFFORT` sets `low`, `medium` or `high` (tried only with gpt-oss names in
+mind). The model still only words the summary and orders equal candidates, so this changes no verdict or confidence. We have checked the
 request with a stand-in, not against Groq itself, and the model scores above are from the local model.
 
 ## Approve, reject or investigate

@@ -3016,6 +3016,8 @@ def check_groq():
         assert sent[-1].full_url.startswith("http://localhost:"), "a key alone sent the prompt out"
 
         os.environ["INVESTIGATOR_MODEL"] = "groq"
+        os.environ.pop("INVESTIGATOR_GROQ_MODEL", None)
+        os.environ.pop("INVESTIGATOR_GROQ_EFFORT", None)
         answer = model.call("hello", timeout=5, num_predict=200)
         assert answer == {"response": "{}", "prompt_eval_count": 7, "eval_count": 2}
         body = json.loads(sent[-1].data)
@@ -3023,6 +3025,21 @@ def check_groq():
         assert sent[-1].get_header("Authorization") == "Bearer test-key-not-real"
         assert body["model"] == model.GROQ_MODEL and body["messages"] == [{"role": "user", "content": "hello"}]
         assert body["temperature"] == 0 and body["response_format"] == {"type": "json_object"}
+
+        assert body["model"] == "openai/gpt-oss-20b" and body["reasoning_effort"] == "low"
+        low = body["max_completion_tokens"]
+        os.environ.update(INVESTIGATOR_GROQ_MODEL="openai/gpt-oss-120b", INVESTIGATOR_GROQ_EFFORT="high")
+        model.call("hello", num_predict=200)
+        body = json.loads(sent[-1].data)
+        assert body["model"] == model.name() == "openai/gpt-oss-120b" and body["reasoning_effort"] == "high"
+        assert body["max_completion_tokens"] > low, "more reasoning leaves no room for the answer"
+        os.environ["INVESTIGATOR_GROQ_EFFORT"] = "maximum"
+        before = len(sent)
+        try:
+            model.call("hello")
+            raise AssertionError("an unknown effort was sent")
+        except OSError as e:
+            assert "INVESTIGATOR_GROQ_EFFORT" in str(e) and len(sent) == before
 
         for key in ("", "test-key\nnot-real", "test key not-real"):
             os.environ["GROQ_API_KEY"] = key

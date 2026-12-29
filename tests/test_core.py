@@ -1232,6 +1232,28 @@ def check_replay_numbers_are_on_the_first_screen():
     assert "total 111728.75 with the change, 11172.875 without it, expected [7993.76, 11990.64]" in first
 
 
+def check_risk_level():
+    """A proposed change carries a level from rules, with its reason. Unknown never counts as low."""
+    from agent.proposal import risk_level
+
+    def bundle(criticality, below=None, lineage="complete"):
+        parts = {"a": {"criticality": criticality}}
+        if below:
+            parts["b"] = {"criticality": below, "depends_on": ["a"]}
+        return {"components": parts, "coverage": {"a": {"lineage": lineage}}}
+
+    assert risk_level(bundle("normal"), "a", "config")[0] == "low"
+    assert risk_level(bundle(None), "a", "config")[0] == "medium"
+    assert risk_level(bundle("normal", lineage="missing"), "a", "config")[0] == "medium"
+    assert risk_level(bundle("normal", below="normal"), "a", "sql")[0] == "medium"
+    assert risk_level(bundle("normal", below="critical"), "a", "sql")[0] == "high"
+    assert risk_level(bundle("normal"), "a", "permission")[0] == "high"
+
+    change = investigate(ROOT / "incidents/sql_bug")["proposed_change"]
+    assert change["risk_level"] == "medium" and change["risk"].startswith("Medium: "), change["risk"]
+    assert investigate(ROOT / "incidents/unknown")["proposed_change"]["risk_level"] == "not rated"
+
+
 def check_one_shared_word():
     """One word is not enough to blame the change, nor to rule it out in favour of an outside cause."""
     got, by_id, text = upload_failure({"c-1": ONE_WORD})
@@ -1414,7 +1436,7 @@ def check_trace_figures():
             assert trace[0]["step"] == "load" and trace[0]["files_hashed"] == len(inputs) > 0, name
 
 
-PROPOSAL_KEYS = {"description", "status", "risk", "validation_steps", "rollback", "type", "target",
+PROPOSAL_KEYS = {"description", "status", "risk", "risk_level", "validation_steps", "rollback", "type", "target",
                  "current_value", "proposed_value", "patch", "impact", "owner_action"}
 TYPES = {"code", "sql", "config", "permission", "infrastructure", "data_correction", "wait", "escalate", "no_change"}
 OLD_GENERIC = ("Reverting may break anything that already relies on the change", "Review the diff of",
@@ -2426,6 +2448,18 @@ def check_web():
             (tmp / "out/sql_bug-2.json").write_text(json.dumps({**old, "grouping": {**old["grouping"], "of": 3}}))
             os.utime(tmp / "out/sql_bug-2.json", (0, 0))
             assert "sql_bug-2" not in listed(), "a report from a run with other alert groups is listed"
+
+            # the copy for static hosting: stored results only, nothing that could act
+            (tmp / "out/sql_bug-2.json").unlink()
+            assert call("/api/run", {**run, "incident": "sql_bug"}, token)[0] == 200  # solved, though the others draw more
+            subprocess.run([sys.executable, "-B", "web.py", "--export"], cwd=tmp, check=True, capture_output=True)
+            copy = json.loads((tmp / "out/site/state.json").read_bytes())
+            assert copy["demo"] and not copy["token"], "the copy carries something that could act"
+            assert sorted(r["name"] for r in copy["reports"]) == sorted(listed()) and copy["start"] == "sql_bug", copy["start"]
+            assert all((tmp / f"out/site/reports/{r['name']}.html").is_file() for r in copy["reports"])
+            assert (tmp / "out/site/index.html").read_text(encoding="utf-8") == "<title>app</title>"
+            built = (ROOT / "frontend/dist/index.html").read_text(encoding="utf-8")
+            assert 'src="/' not in built and 'href="/' not in built, "absolute paths break under a sub-folder"
             assert call("/api/run", {**run, "incident": "unknown"}, token)[0] == 200
             assert "unknown" in listed() and "unknown.r2" not in listed(), "a round of a replaced report is listed"
         finally:
@@ -2487,7 +2521,7 @@ if __name__ == "__main__":
     for check in (check_groq, check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_permission_change_is_not_cleared_by_wording, check_hidden_lineage_does_not_clear_a_change_elsewhere,
-                  check_a_message_alone_does_not_clear_a_change, check_verify_repair, check_replay_numbers_are_on_the_first_screen,
+                  check_a_message_alone_does_not_clear_a_change, check_verify_repair, check_replay_numbers_are_on_the_first_screen, check_risk_level,
                   check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_zoned_times, check_replay_safety, check_rejected_replay, check_gaps,
                   check_model,

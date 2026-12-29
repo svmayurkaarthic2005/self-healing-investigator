@@ -453,6 +453,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "no_change",
     "target": "no change to fx_load",
     "current_value": "total 2196407.28 on sales_convert, expected [44656.22, 66984.32]",

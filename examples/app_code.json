@@ -289,6 +289,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "medium",
     "type": "code",
     "description": "Undo change chg-001 on score_sessions: redeploy the score.py that ran before this change (author's description: \"Deploy score_sessions with the refactored scoring function\").",
     "target": "score.py on score_sessions; the bundle holds no copy of it",
@@ -297,7 +298,7 @@
     "patch": "unknown: the bundle holds no before and after file for chg-001",
     "impact": "No component in lineage depends on score_sessions. Lineage below it is not declared complete.",
     "owner_action": "unknown: lineage records no owner for score_sessions; ask the team that runs it. Needed only if you cannot change score_sessions yourself.",
-    "risk": "Everything else shipped with this change is undone too, so score_sessions loses it. Downstream in lineage: nothing.",
+    "risk": "Medium: criticality is not given for score_sessions. Everything else shipped with this change is undone too, so score_sessions loses it. Downstream in lineage: nothing.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on score_sessions.",
       "Read the current state: `SELECT component, version, deployed_at FROM deployments WHERE component = 'score_sessions' ORDER BY deployed_at DESC;` (use your platform's table if it differs; the bundle holds no live state). Expected: the newest row is the chg-001 deploy before the fix, and the earlier build after it.",

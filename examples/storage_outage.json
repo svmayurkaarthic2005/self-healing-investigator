@@ -282,6 +282,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "wait",
     "description": "Investigate the cloud_degradation errors on export_invoices; none of the changes since the last good run could be linked (chg-001), so there is nothing to revert. Check the provider's status for the service it calls. Take it to the team that runs export_invoices.",
     "target": "export_invoices (no file or setting is named by the errors)",

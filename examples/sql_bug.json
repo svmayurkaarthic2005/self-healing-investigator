@@ -485,6 +485,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "medium",
     "type": "sql",
     "description": "Undo change chg-001 on daily_revenue: restore the previous SQL in sql/daily_revenue_new.sql, as the patch shows (author's description: \"Tidy up the revenue query join\").",
     "target": "sql/daily_revenue_new.sql (run by daily_revenue)",
@@ -493,7 +494,7 @@
     "patch": "NOT APPLIED\n--- sql/daily_revenue_new.sql\n+++ sql/daily_revenue_old.sql\n@@ -1,4 +1,4 @@\n SELECT o.order_id, c.region, o.amount\n FROM orders o\n-INNER JOIN customers c ON c.customer_id = o.customer_id\n+LEFT JOIN customers c ON c.customer_id = o.customer_id\n WHERE o.order_date = CAST($run_date AS DATE)",
     "impact": "Downstream of daily_revenue: revenue_report (criticality not given, SLA not given). Lineage below it is not declared complete.",
     "owner_action": "unknown: lineage records no owner for daily_revenue; ask the team that runs it. Needed only if you cannot change daily_revenue yourself.",
-    "risk": "What daily_revenue writes changes back, including anything in this change that was intended. Downstream in lineage: revenue_report.",
+    "risk": "Medium: criticality is not given for daily_revenue, revenue_report. What daily_revenue writes changes back, including anything in this change that was intended. Downstream in lineage: revenue_report.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on daily_revenue.",
       "Before changing anything, run `sql/daily_revenue_old.sql` (one SELECT) in place of sql/daily_revenue_new.sql on a copy, with $run_date = 2026-12-23, and the steps after it. Expected at daily_revenue, as replay got: {\"rows\": 300, \"nulls\": {\"region\": 89}, \"total\": 30322.1}.",

@@ -537,6 +537,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "medium",
     "type": "sql",
     "description": "Undo change chg-001 on events_ingest: restore the previous SQL in sql/events_ingest_new.sql, as the patch shows (author's description: \"Align column names with the customer model\").",
     "target": "sql/events_ingest_new.sql (run by events_ingest)",
@@ -545,7 +546,7 @@
     "patch": "NOT APPLIED\n--- sql/events_ingest_new.sql\n+++ sql/events_ingest_old.sql\n@@ -1,2 +1,2 @@\n-SELECT event_id, user_id AS customer_id, action\n+SELECT event_id, user_id, action\n FROM events_raw",
     "impact": "Downstream of events_ingest: events_clean (criticality not given, SLA not given), session_rollup (criticality not given, SLA not given). Lineage below it is not declared complete.",
     "owner_action": "unknown: lineage records no owner for events_ingest; ask the team that runs it. Needed only if you cannot change events_ingest yourself.",
-    "risk": "The columns events_ingest writes change back, so anything already reading the new names or types fails. Downstream in lineage: events_clean, session_rollup.",
+    "risk": "Medium: criticality is not given for events_ingest, events_clean, session_rollup. The columns events_ingest writes change back, so anything already reading the new names or types fails. Downstream in lineage: events_clean, session_rollup.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on events_ingest.",
       "Before changing anything, run `sql/events_ingest_old.sql` (one SELECT) in place of sql/events_ingest_new.sql on a copy, with $run_date = 2026-12-23, and the steps after it. Expected at session_rollup, as replay got: {\"rows\": 80, \"nulls\": {}, \"total\": 80.0}.",

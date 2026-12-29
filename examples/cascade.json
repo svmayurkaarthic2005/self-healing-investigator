@@ -497,6 +497,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "medium",
     "type": "sql",
     "description": "Undo change chg-001 on charge_calc: restore the previous SQL in sql/charge_calc_new.sql, as the patch shows (author's description: \"Refresh the rate card\").",
     "target": "sql/charge_calc_new.sql (run by charge_calc)",
@@ -505,7 +506,7 @@
     "patch": "NOT APPLIED\n--- sql/charge_calc_new.sql\n+++ sql/charge_calc_old.sql\n@@ -1,3 +1,3 @@\n-SELECT shipment_id, weight_kg * 25.0 AS charge\n+SELECT shipment_id, weight_kg * 2.50 AS charge\n FROM shipments\n WHERE ship_date = CAST($run_date AS DATE)",
     "impact": "Downstream of charge_calc: billing_summary (criticality not given, SLA not given), finance_report (criticality not given, SLA not given). Lineage below it is not declared complete.",
     "owner_action": "unknown: lineage records no owner for charge_calc; ask the team that runs it. Needed only if you cannot change charge_calc yourself.",
-    "risk": "What charge_calc writes changes back, including anything in this change that was intended. Downstream in lineage: billing_summary, finance_report.",
+    "risk": "Medium: criticality is not given for charge_calc, billing_summary, finance_report. What charge_calc writes changes back, including anything in this change that was intended. Downstream in lineage: billing_summary, finance_report.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on charge_calc.",
       "Before changing anything, run `sql/charge_calc_old.sql` (one SELECT) in place of sql/charge_calc_new.sql on a copy, with $run_date = 2026-12-23, and the steps after it. Expected at charge_calc, as replay got: {\"rows\": 200, \"nulls\": {}, \"total\": 11172.875}.",

@@ -1,13 +1,15 @@
 """A local web page over the commands: python web.py [--port 8765]. Standard library only.
 
 It investigates nothing and decides nothing itself: every action is a run.py command, so the rules and the approval
-gate are the same as in the terminal. It listens on this machine only and writes no file of its own. The page is the
+gate are the same as in the terminal. It listens on this machine only; --export writes a read-only copy of the page to
+out/site for static hosting. The page is the
 React app in frontend/, whose built files are committed, so Node is needed only to change it."""
 import argparse
 import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
@@ -50,6 +52,7 @@ def first_screen(package):
         "why": chain[1] if winner else None,
         "explanation": explain(winner, records, package["replay"]) if winner else None,
         "change": package["proposed_change"]["description"],
+        "risk": package["proposed_change"].get("risk_level"),  # absent in a report written before there was one
         "summary": package["summary"],
         "summary_source": package["summary_source"],
         "missing": package["missing_evidence"],
@@ -166,6 +169,21 @@ def again(body):
 ACTIONS = {"/api/run": investigate, "/api/decide": decide, "/api/again": again}
 
 
+def export(site):
+    """A read-only copy of the page with the reports now in out/, for static hosting: no server, no token, no action."""
+    entries = reports()
+    shutil.copytree(DIST, site, dirs_exist_ok=True)
+    (site / "reports").mkdir(exist_ok=True)
+    for entry in entries:
+        shutil.copyfile(OUT / f"{entry['name']}.html", site / "reports" / f"{entry['name']}.html")
+    found = [e for e in entries if e["verdict"] == "root_cause_found"] or entries
+    start = max(found, key=lambda e: len(e["graph"]), default=None)  # open on the one with most to see
+    state = {"demo": True, "token": "", "groq": False, "incidents": list(incidents()), "reports": entries,
+             "start": start and Path(start["input_folder"]).name,
+             "commit": os.environ.get("GITHUB_SHA", "")[:7]}  # set by the workflow that publishes the copy
+    (site / "state.json").write_text(json.dumps(state), encoding="utf-8", newline="\n")
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 30  # a browser's spare connection must not hold a thread for ever
 
@@ -235,9 +253,14 @@ class Server(ThreadingHTTPServer):
 def main():
     p = argparse.ArgumentParser(description="A local web page over run.py.")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--export", action="store_true", help="write a read-only copy of the page to out/site and stop")
     args = p.parse_args()
     if not (DIST / "index.html").is_file():
         sys.exit("frontend/dist is missing. In frontend/, run: npm install, then npm run build")
+    if args.export:
+        export(OUT / "site")
+        print(f"read-only copy written to {OUT / 'site'}")
+        return
     server = Server(("127.0.0.1", args.port), Handler)
     print(f"Open http://127.0.0.1:{server.server_address[1]}  (Ctrl+C stops). Nothing is ever applied.", flush=True)
     try:

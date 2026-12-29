@@ -326,8 +326,13 @@ python run.py --decide out/<incident>.json approve|reject|investigate --by "<nam
 
 `agent/proposal.py`, rules only. `proposed_change` always has `type` (`sql`, `code`, `config`, `infrastructure`,
 `permission`, `wait`, `escalate`, `no_change`), `target`, `current_value`, `proposed_value`, `patch`, `description`,
-`risk`, `rollback`, `validation_steps`, `impact`, `owner_action` and `status`, which says it is not applied. A value
+`risk`, `risk_level`, `rollback`, `validation_steps`, `impact`, `owner_action` and `status`, which says it is not applied. A value
 the records do not give is written as `unknown`. Nothing in it is executed.
+
+- `risk_level` rates applying a proposal that undoes a change; `risk` begins with the level and its reason. `high`: a
+  permission change, or the component or anything downstream is marked critical or high. `medium`: any of those has
+  no criticality, lineage is not declared complete, or something reads what the component writes. `low`: otherwise.
+  `not rated`: the proposal is not to undo a change.
 
 - A permission proposal names an account only if the change's summary or the failed run's error names it. A name in a
   log line alone is not used; a validation step then asks the reviewer to find the account.

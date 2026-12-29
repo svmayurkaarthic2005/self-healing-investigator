@@ -293,6 +293,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "medium",
     "type": "config",
     "description": "Undo change chg-001 on sessionize: set worker_memory back to 8 GB (author's description: \"Lower the worker memory from 8 GB to 2 GB\").",
     "target": "worker_memory on sessionize; the bundle holds no copy of it",
@@ -301,7 +302,7 @@
     "patch": "unknown: the bundle holds no before and after file for chg-001",
     "impact": "No component in lineage depends on sessionize. Lineage below it is not declared complete.",
     "owner_action": "unknown: lineage records no owner for sessionize; ask the team that runs it. Needed only if you cannot change sessionize yourself.",
-    "risk": "worker_memory returns to 8 GB for every run of sessionize, including any cost or limit this change was meant to enforce. Downstream in lineage: nothing.",
+    "risk": "Medium: criticality is not given for sessionize. worker_memory returns to 8 GB for every run of sessionize, including any cost or limit this change was meant to enforce. Downstream in lineage: nothing.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on sessionize.",
       "Read the current state: `SELECT name, value FROM component_config WHERE component = 'sessionize' AND name = 'worker_memory';` (use your platform's table if it differs; the bundle holds no live state). Expected: 2 GB before the fix and 8 GB after it.",

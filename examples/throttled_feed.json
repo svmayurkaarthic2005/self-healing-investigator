@@ -282,6 +282,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "escalate",
     "description": "Investigate the generic errors on pull_carrier_events; none of the changes since the last good run could be linked (chg-001), so there is nothing to revert. Check its configuration and the inputs it reads. Take it to the team that runs pull_carrier_events.",
     "target": "pull_carrier_events (no file or setting is named by the errors)",

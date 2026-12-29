@@ -324,6 +324,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "no_change",
     "target": "no change to archive_uploads",
     "current_value": "rows 0 on archive_uploads, expected [279.0, 341.0]",

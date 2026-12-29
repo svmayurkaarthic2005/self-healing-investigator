@@ -319,7 +319,7 @@ def render(p, decided=None):
          f"<p>{_e(change['description'])}</p><table>"
          + "".join(f"<tr><th>{label}</th><td>{_e(change[key])}</td></tr>" for label, key in
                    (("Type", "type"), ("Where", "target"), ("Now", "current_value"), ("Change to", "proposed_value"),
-                    ("Affects", "impact"), ("Risk", "risk"), ("Who", "owner_action")))
+                    ("Affects", "impact"), ("Risk level", "risk_level"), ("Risk", "risk"), ("Who", "owner_action")))
          + f"</table><p>Patch:</p><pre>{_e(change['patch'])}</pre><p>Check it:</p>"
          + _list([_e(v) for v in change["validation_steps"]]) + f"<p>Undo it: {_e(change['rollback'])}</p>"),
         ("Measured impact of the revert", measured(p["measured_impact"])),

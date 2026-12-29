@@ -268,6 +268,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "high",
     "type": "permission",
     "description": "Undo change chg-001 on post_ledger: grant journal to the affected account (unknown: not read from a change or run record) again (author's description: \"Revoke SELECT on journal from ledger_writer\").",
     "target": "journal on post_ledger; the bundle holds no copy of it; principal: the affected account (unknown: not read from a change or run record)",
@@ -276,7 +277,7 @@
     "patch": "unknown: the bundle holds no before and after file for chg-001",
     "impact": "Downstream of post_ledger: trial_balance (criticality critical, SLA 2026-12-24T06:00:00Z).",
     "owner_action": "unknown: lineage records no owner for post_ledger; ask the team that runs it. Needed only if you cannot change post_ledger yourself.",
-    "risk": "Restoring the role journal grants access again to the affected account (unknown: not read from a change or run record): everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: trial_balance.",
+    "risk": "High: the change grants access again. Restoring the role journal grants access again to the affected account (unknown: not read from a change or run record): everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: trial_balance.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on post_ledger.",
       "Find which account lost it: `SELECT summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: the change's description. If it names no account, ask the permission history which one post_ledger runs as. Do not take the name from a log line.",

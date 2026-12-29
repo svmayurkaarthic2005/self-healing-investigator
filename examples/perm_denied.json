@@ -310,6 +310,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "high",
     "type": "permission",
     "description": "Undo change chg-001 on export_ledger: grant roles/storage.objectCreator to the export service account again (author's description: \"Remove the storage writer role from the export service account\").",
     "target": "roles/storage.objectCreator on export_ledger; the bundle holds no copy of it; principal: the export service account",
@@ -318,7 +319,7 @@
     "patch": "unknown: the bundle holds no before and after file for chg-001",
     "impact": "No component in lineage depends on export_ledger. Lineage below it is not declared complete.",
     "owner_action": "unknown: lineage records no owner for export_ledger; ask the team that runs it. Needed only if you cannot change export_ledger yourself.",
-    "risk": "Restoring the role roles/storage.objectCreator grants access again to the export service account: everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: nothing.",
+    "risk": "High: the change grants access again. Restoring the role roles/storage.objectCreator grants access again to the export service account: everything the role allows, not only the call that failed. Check that removing it was not deliberate. Downstream in lineage: nothing.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-001';` Expected: one row, on export_ledger.",
       "Read the current state: `SELECT member, role FROM role_bindings WHERE role = 'roles/storage.objectCreator';` (use your platform's table if it differs; the bundle holds no live state). Expected: the export service account is absent before the fix and listed after it.",

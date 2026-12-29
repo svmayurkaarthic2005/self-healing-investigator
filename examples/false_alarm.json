@@ -240,6 +240,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "no_change",
     "target": "no change to daily_signups",
     "current_value": "rows 9 on daily_signups, expected [27.05, 33.06]",

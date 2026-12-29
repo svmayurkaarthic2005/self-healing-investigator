@@ -268,6 +268,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "medium",
     "type": "config",
     "description": "Undo change chg-002 on count_visits: set worker_memory back to 4 GB (author's description: \"Lower the worker memory from 4 GB to 1 GB\").",
     "target": "worker_memory on count_visits; the bundle holds no copy of it",
@@ -276,7 +277,7 @@
     "patch": "unknown: the bundle holds no before and after file for chg-002",
     "impact": "Downstream of count_visits: visit_dashboard (criticality non_production, SLA 2026-12-24T06:00:00Z).",
     "owner_action": "unknown: lineage records no owner for count_visits; ask the team that runs it. Needed only if you cannot change count_visits yourself.",
-    "risk": "worker_memory returns to 4 GB for every run of count_visits, including any cost or limit this change was meant to enforce. Downstream in lineage: visit_dashboard.",
+    "risk": "Medium: what count_visits writes is read by visit_dashboard. worker_memory returns to 4 GB for every run of count_visits, including any cost or limit this change was meant to enforce. Downstream in lineage: visit_dashboard.",
     "validation_steps": [
       "Confirm which change this undoes: `SELECT id, time, component, summary FROM read_json_auto('changes.jsonl') WHERE id = 'chg-002';` Expected: one row, on count_visits.",
       "Read the current state: `SELECT name, value FROM component_config WHERE component = 'count_visits' AND name = 'worker_memory';` (use your platform's table if it differs; the bundle holds no live state). Expected: 1 GB before the fix and 4 GB after it.",

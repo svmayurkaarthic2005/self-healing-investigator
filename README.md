@@ -3,6 +3,9 @@
 A read-only investigator for data-platform incidents, built for the Shaastra 2027 FedEx SMART Center hackathon,
 problem "Self-Healing Platform".
 
+**[Live demo](https://svmayurkaarthic2005.github.io/self-healing-investigator/)**: the web page with the results for the
+sixteen sample incidents, rebuilt from this code on each push. It is a stored, read-only copy: nothing runs behind it.
+
 ## Submission files
 
 | File | Where |
@@ -13,7 +16,7 @@ problem "Self-Healing Platform".
 | Sample incidents | [incidents/](incidents/) |
 | Outputs | [examples/](examples/) (open `examples/index.html` after cloning) |
 | Source and setup | This repository; [Run everything](#run-everything) |
-| Demonstration | [For judges: five minutes](#for-judges-five-minutes) |
+| Demonstration | [Live demo](https://svmayurkaarthic2005.github.io/self-healing-investigator/), [For judges: five minutes](#for-judges-five-minutes) |
 
 ## For judges: five minutes
 

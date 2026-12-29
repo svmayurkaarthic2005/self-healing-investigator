@@ -331,6 +331,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "no_change",
     "target": "no change to crm_load",
     "current_value": "total 53.0 on country_report, expected [232.8, 349.2]",

@@ -322,6 +322,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "no_change",
     "target": "no change to load_parcels",
     "current_value": "rows 0 on load_parcels, expected [285.3, 348.7]",

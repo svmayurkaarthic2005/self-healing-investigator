@@ -93,7 +93,8 @@ export default function App() {
   const frame = useRef(null)
 
   async function refresh() {
-    const answer = await fetch('/api/state')
+    let answer = await fetch('api/state')
+    if (answer.status === 404) answer = await fetch('state.json') // a static copy: stored results and no server
     setState(await answer.json())
   }
 
@@ -128,7 +129,7 @@ export default function App() {
 
   if (!state) return <main className="loading">{notice ? notice.text : 'Loading…'}</main>
 
-  const current = incident ?? state.incidents[0]
+  const current = incident ?? state.start ?? state.incidents[0]
   const reportsOf = (name) => state.reports.filter((r) => r.input_folder.startsWith('incidents') && folderOf(r) === name)
   const latest = (list) => list.reduce((best, r) => (!best || r.round > best.round ? r : best), null)
   const mine = reportsOf(current)
@@ -161,6 +162,12 @@ export default function App() {
       <header>
         <h1>Incident investigator</h1>
         <p>Read-only. Nothing is written to the platform and no fix is applied.</p>
+        {state.demo && (
+          <p className="demo">
+            Demo copy: results computed from the sample incidents{state.commit && ` at commit ${state.commit}`}. To investigate and decide,{' '}
+            <a href="https://github.com/svmayurkaarthic2005/self-healing-investigator#run-everything">run it yourself</a>.
+          </p>
+        )}
       </header>
 
       <nav aria-label="Incidents">
@@ -193,7 +200,7 @@ export default function App() {
       <main>
         <section className="bar">
           <h2>{current}</h2>
-          <div className="options">
+          {!state.demo && <div className="options">
             <span>Next run:</span>
             <label>
               <input type="checkbox" checked={model} onChange={(e) => setModel(e.target.checked)} />
@@ -206,17 +213,19 @@ export default function App() {
                 {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
-          </div>
+          </div>}
           <div className="actions">
             {report && (
-              <a className="button" href={`/reports/${report.name}.html`} download={`${report.name}.html`}>
+              <a className="button" href={`reports/${report.name}.html`} download={`${report.name}.html`}>
                 Download report
               </a>
             )}
-            <button className="primary" disabled={!!busy}
-                    onClick={() => act('Investigating', '/api/run', { incident: current, model, hide })}>
-              Investigate
-            </button>
+            {!state.demo && (
+              <button className="primary" disabled={!!busy}
+                      onClick={() => act('Investigating', '/api/run', { incident: current, model, hide })}>
+                Investigate
+              </button>
+            )}
           </div>
         </section>
 
@@ -281,6 +290,7 @@ export default function App() {
                 <div className="change">
                   <h3>Proposed change <span className="badge">NOT APPLIED</span></h3>
                   <p>{plain(report.change)}</p>
+                  {report.risk && report.risk !== 'not rated' && <p className="small">Risk: {report.risk}</p>}
                 </div>
                 {report.missing.length > 0 && (
                   // the gaps are the answer when no cause is, so they start open then
@@ -296,14 +306,22 @@ export default function App() {
                 </p>
               </section>
 
-              <Decision key={report.name + report.sha} report={report} by={by} setBy={setBy} busy={busy} act={act}
-                        model={model} answered={mine.some((r) => r.round > report.round)} />
+              {state.demo ? (
+                <section className="card decision">
+                  <h2>Human decision</h2>
+                  <p>A person approves, rejects or sends this back for another round. Nothing is ever applied.</p>
+                  <p className="small">This demo copy cannot record a decision.</p>
+                </section>
+              ) : (
+                <Decision key={report.name + report.sha} report={report} by={by} setBy={setBy} busy={busy} act={act}
+                          model={model} answered={mine.some((r) => r.round > report.round)} />
+              )}
             </div>
 
             <section>
               <h2>Full report</h2>
               <iframe ref={frame} title="Full report" key={report.name + report.sha + report.status}
-                      src={`/reports/${report.name}.html`} />
+                      src={`reports/${report.name}.html`} />
             </section>
           </>
         )}

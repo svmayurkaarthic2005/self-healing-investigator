@@ -305,6 +305,7 @@
   ],
   "proposed_change": {
     "status": "not_applied",
+    "risk_level": "not rated",
     "type": "wait",
     "description": "Investigate the api_rate_limit errors on fetch_orders; none of the changes since the last good run could be linked (chg-001), so there is nothing to revert. Check its request rate against the provider's quota. Take it to the team that runs fetch_orders, and the provider of partner_api.",
     "target": "calls from fetch_orders to partner_api",

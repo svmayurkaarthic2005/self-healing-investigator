@@ -13,7 +13,7 @@ from .causes import readable
 from .evidence import last_good_run
 from .gaps import safe
 from .load import ts
-from .severity import downstream
+from .severity import CRITICALITY, downstream
 from .triage import observed_run
 
 ROWS = {r["class"]: r for r in json.loads(Path(__file__).with_name("playbooks.json").read_text(encoding="utf-8"))}
@@ -34,7 +34,13 @@ def proposal(verdict, winner, components=None, bundle=None, records=(), gaps=(),
         found = _revert(winner, bundle, errors, replayed or {})
     else:
         found = _outside(winner, bundle, errors)
-    return {"status": "not_applied", **found}
+    if verdict == "root_cause_found" and winner["change_id"]:
+        kind = next(c["kind"] for c in bundle["changes"] if c["id"] == winner["change_id"])
+        level, why = risk_level(bundle, winner["component"], kind)
+        found["risk"] = f"{level.capitalize()}: {why}. {found['risk']}"
+    else:
+        level = "not rated"  # nothing is proposed that could be applied; "none" would read as no risk
+    return {"status": "not_applied", "risk_level": level, **found}
 
 
 def _row(name):
@@ -58,6 +64,26 @@ def _below(bundle, component):
     if bundle["coverage"].get(component, {}).get("lineage") != "complete":
         impact += " Lineage below it is not declared complete."
     return ", ".join(names) or "nothing", impact
+
+
+def risk_level(bundle, component, kind):
+    """(level, why) for changing a component back. Anything not known keeps it above low."""
+    parts = bundle["components"]
+    below = list(downstream(component, parts))
+    marked = {n: parts.get(n, {}).get("criticality") for n in [component, *below]}
+    urgent = [n for n, c in marked.items() if c in CRITICALITY[:2]]
+    unknown = [n for n, c in marked.items() if c not in CRITICALITY]
+    if kind == "permission":
+        return "high", "the change grants access again"
+    if urgent:
+        return "high", f"marked critical or high in lineage: {', '.join(urgent)}"
+    if unknown:
+        return "medium", f"criticality is not given for {', '.join(unknown)}"
+    if bundle["coverage"].get(component, {}).get("lineage") != "complete":
+        return "medium", f"lineage below {component} is not declared complete"
+    if below:
+        return "medium", f"what {component} writes is read by {', '.join(below)}"
+    return "low", f"nothing in lineage depends on {component}, and it is not marked critical or high"
 
 
 def _owner(bundle, component):

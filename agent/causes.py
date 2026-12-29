@@ -1,6 +1,7 @@
 """Propose candidate causes from evidence and rank them."""
 import csv
 import difflib
+import itertools
 import json
 import re
 import sys
@@ -149,6 +150,20 @@ def failure_window(bundle, component):
         elif first is None:
             first = run
     return good and ts(good["time"]), first and ts(first["time"])
+
+
+def failed_above(bundle, component):
+    """Id of the latest run of something this component reads, if that began to fail between this one's last good run
+    and its first failure and had not recovered; else None."""
+    good, first = failure_window(bundle, component) if bundle.get("runs") else (None, None)
+    if not (good and first):
+        return None
+    for above in sorted({r["component"] for r in bundle["runs"]} - {component}):
+        ran = [r for r in runs_of(bundle, above) if ts(r["time"]) < first] if depends(bundle, component, above) else []
+        streak = list(itertools.takewhile(lambda r: r["status"] == "failed", reversed(ran)))
+        if streak and ts(streak[-1]["time"]) > good:
+            return ran[-1]["id"]
+    return None
 
 
 def before_first_failure(bundle, change):
@@ -405,6 +420,17 @@ def candidates(bundle, records):
         """Ids of the changes made between the component's last good run and its first failure after it."""
         since, at = failure_window(bundle, component) if changes else (None, None)
         return [c["id"] for c in changes if since and at and since < ts(c["time"]) <= at]
+
+    # a job that fails in words of no known kind, after something it reads had failed and not recovered, is showing that
+    # failure. Not when the job was itself changed in between: then either could be the reason
+    for (name, component), ids in sorted(standalone.items()):
+        above = failed_above(bundle, component) if name == "generic" else None
+        if above and above in admissible and not just_before(component, [c for c in bundle["changes"]
+                                                                       if c["component"] == component]):
+            del standalone[(name, component)]
+            ruled_out.append({"id": f"{name}:{component}", "evidence": [*ids, above],
+                              "about": f"errors on {component}",
+                              "reason": "its error gives no reason of its own, and something it reads had already failed"})
 
     for (name, component), ids in standalone.items():
         seen_on = [component, *showed.get((name, component), [])]

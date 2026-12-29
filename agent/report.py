@@ -116,7 +116,7 @@ def hypotheses(ranked, ruled_out, winner, records, replayed):
     """For the trace: every cause that was considered, opened and then closed with the reason."""
     known = {r["id"]: r for r in records}
     opened = [{"id": c["id"], "about": f"{c['component']}: {c['description']}"} for c in ranked]
-    opened += [{"id": r["id"], "about": "a change before the failure"} for r in ruled_out]
+    opened += [{"id": r["id"], "about": r.get("about", "a change before the failure")} for r in ruled_out]
     closed = [{"id": c["id"],
                "outcome": "chosen" if winner and c["id"] == winner["id"] else "not_chosen" if winner else "left_open",
                "reason": f"confidence {c['confidence']}. {explain(c, known, replayed)}"} for c in ranked]

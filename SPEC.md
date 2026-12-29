@@ -147,6 +147,9 @@ a failed run and a log gives medium; otherwise insufficient. `missing` coverage 
 cited records, caps at medium. A tie at the top gives `insufficient_evidence`. An errors-only candidate is
 insufficient when the change history is missing. Without a confirmed replay, a change stays insufficient when it
 raised the very limit the run's error says was exceeded, or only granted access before access was refused.
+An errors-only candidate of no known class is ruled out when something the job reads began to fail after the
+job's last good run and had not recovered before the job failed, unless the job itself was changed in its failure window. A change on a component without runs is linked through
+the failed run of a job that reads it, when that run's error names the component.
 
 A record is admissible only from the alert component or upstream of it, after that component's last good run.
 Readings used by the code:

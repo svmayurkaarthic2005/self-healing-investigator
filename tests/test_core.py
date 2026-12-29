@@ -1282,6 +1282,46 @@ def check_component_named_in_words_is_recognised():
     assert got["first_component"] == "shipment_ingest", got["candidates"]
 
 
+def check_vague_failure_after_an_upstream_one_is_its_effect():
+    """A job that fails in vague words after a job it reads failed is not a second cause; one with its own reason is."""
+    parts = {"scan_load": ("job", []), "route_plan": ("job", ["scan_load"])}
+
+    def told(down, changes=(), recovered=False, late=False, long_failing=False):
+        def run(name, time, component, error=None):
+            return {"id": name, "time": time, "component": component, "status": "failed" if error else "success",
+                    "rows": None if error else 100,
+                    "error": {"category": "x", "column": None, "text": error} if error else None}
+
+        up = "2026-11-05T03:00:00Z" if late else "2026-11-05T01:00:00Z"
+        runs = [run("u4", "2026-11-04T01:00:00Z", "scan_load", "worker ran out of memory" if long_failing else None),
+                run("d4", "2026-11-04T02:00:00Z", "route_plan"),
+                run("u5", up, "scan_load", "worker ran out of memory"),
+                *([run("u6", "2026-11-05T01:30:00Z", "scan_load")] if recovered else []),
+                run("d5", "2026-11-05T02:00:00Z", "route_plan", down)]
+        files = {"logs/scan_load.log": f"{up} ERROR worker ran out of memory"}
+        alert = {"time": "2026-11-05T03:10:00Z", "signal": "job_failed", "metric": "rows", "observed": 0,
+                 "expected_range": [90, 110]}
+        with tempfile.TemporaryDirectory() as tmp:
+            return investigate(small_bundle(Path(tmp), parts, runs, changes, [f"2026-11-05T02:00:01Z ERROR {down}"],
+                                            files, alert))
+
+    vague = "no rows arrived for the plan date"
+    got = told(vague)
+    assert (got["verdict"], got["first_component"]) == ("root_cause_found", "scan_load"), got["candidates"]
+    assert any(r["id"] == "generic:route_plan" and "u5" in r["evidence"] for r in got["ruled_out"]), got["ruled_out"]
+    lowered = {"id": "c-9", "time": "2026-11-04T22:00:00Z", "component": "scan_load", "kind": "config",
+               "summary": "Lower the worker memory from 8 GB to 2 GB", "object": "worker_memory"}
+    got = told(vague, [lowered])
+    assert got["verdict"] == "root_cause_found" and got["candidates"][0]["change_id"] == "c-9", got["candidates"]
+    assert told(vague, late=True)["first_component"] == "route_plan", "a later failure cannot be behind an earlier one"
+    # it recovered in between, was failing while this job still succeeded, or the job gives a reason of its own or was itself changed
+    own = {**lowered, "component": "route_plan", "kind": "code", "summary": "Rework the planner", "object": "plan.py"}
+    for case in ({"recovered": True}, {"long_failing": True}, {"down": "permission denied on the route table"},
+                 {"changes": [own]}):
+        got = told(**{"down": vague, **case})
+        assert got["verdict"] == "insufficient_evidence", (case, got["candidates"])
+
+
 def check_access_edit_in_configuration_is_not_cleared():
     """A role or grant edited as configuration, in other words than the error, is not "no change did this"."""
     error = "permission denied while reading the source"
@@ -2792,7 +2832,8 @@ if __name__ == "__main__":
                   check_run_with_no_value_is_not_a_good_run, check_permission_change_upstream_is_not_cleared,
                   check_model_screen_reads_what_the_model_reads,
                   check_downstream_claim_needs_complete_lineage,
-                  check_change_on_what_a_job_reads_can_be_linked, check_component_named_in_words_is_recognised,
+                  check_vague_failure_after_an_upstream_one_is_its_effect, check_change_on_what_a_job_reads_can_be_linked,
+                  check_component_named_in_words_is_recognised,
                   check_change_in_the_wrong_direction_is_not_blamed, check_direction_is_not_taken_from_logs_or_other_numbers,
                   check_change_the_job_ran_well_after_is_not_blamed,
                   check_outage_starts_at_the_service_that_logged_it, check_access_edit_in_configuration_is_not_cleared,

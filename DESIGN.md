@@ -127,8 +127,7 @@ fully right, against 2 for the model alone. No person outside the team has writt
 ## 10. Known limits
 
 **Linking a change to an error is word matching.**
-- The direction of a change is not read. Raising a memory limit that is then exceeded is blamed on the raise, at
-  medium confidence.
+- Direction is read only for raised limits and for grants. Other changes that cannot be the cause can be blamed.
 - A change worded differently from its error is missed. Only permissions and listed settings are held back, so
   another can read as a fault with no change, at medium: confidently wrong.
 - A commit summary saying "comment" or "reorder" rules out a change when the bundle has no old and new files.

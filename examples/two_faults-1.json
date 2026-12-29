@@ -140,7 +140,8 @@
       "flags": {
         "error_names_object": true,
         "explains_error": true,
-        "one_word": false
+        "one_word": false,
+        "cannot": null
       },
       "conflicted": false,
       "replay": "not_run",

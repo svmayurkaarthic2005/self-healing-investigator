@@ -133,7 +133,8 @@
       "flags": {
         "error_names_object": false,
         "explains_error": false,
-        "one_word": true
+        "one_word": true,
+        "cannot": null
       },
       "conflicted": false,
       "replay": "not_run",
@@ -154,7 +155,8 @@
       "flags": {
         "error_names_object": false,
         "explains_error": false,
-        "one_word": false
+        "one_word": false,
+        "cannot": null
       },
       "conflicted": false,
       "replay": "not_run",

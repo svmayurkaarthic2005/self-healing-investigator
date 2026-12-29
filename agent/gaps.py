@@ -42,6 +42,8 @@ def gaps(coverage, ranked, why_no_replay=None):
                 for c in ranked for i in c["flags"].get("beside_kind", [])]
     missing += [f"something that confirms {i} changed no behaviour: only its message says so"
                 for c in ranked for i in c["flags"].get("beside_claim", [])]
+    missing += [f"something that shows {c['change_id']} did cause this: it cannot be taken as the cause, because "
+                f"{c['flags']['cannot']}" for c in ranked if c["flags"].get("cannot") and c["confidence"] == "insufficient"]
     if len(ranked) > 1 and ranked[0]["confidence"] == ranked[1]["confidence"] != "insufficient":
         missing.append(f"something to separate {ranked[0]['id']} from {ranked[1]['id']}")
     return missing

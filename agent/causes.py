@@ -280,6 +280,45 @@ def explains(bundle, change, errors):
     return sorted(shared), ids, kind
 
 
+# what a setting gives more of, and the error that says there was too little. Not concurrency, batch size or retries:
+# more of those is more load, so raising them can very well be the cause
+# ponytail: hand-picked words; a setting or an error worded otherwise is judged by the other rules alone
+ROOM = (("memory|heap", r"out of memory|\boom\b|memory (limit )?exceeded"),
+        ("disk|storage|volume", r"disk full|no space"),
+        ("quota|capacity", r"quota (was )?exceeded"),
+        (r"time.?out|time.?limit|deadline", r"tim(ed|e) ?out|deadline exceeded"))
+DENIED = r"permission denied|access denied|not authori[sz]ed|forbidden|\b403\b"
+
+
+def gave_more_room(change, error):
+    """Did the change raise the very limit this error says was too low? Recorded values outrank the author's note."""
+    name = f"{change.get('object') or ''} {change.get('summary') or ''}".replace("_", " ")
+    if not any(re.search(setting, name, re.I) and re.search(said, error, re.I) for setting, said in ROOM):
+        return False
+    old, new = change.get("old_value"), change.get("new_value")
+    if old is None or new is None:
+        found = re.search(r"\bfrom (\d+(?:\.\d+)?) ?([a-z]*) to (\d+(?:\.\d+)?) ?([a-z]*)",
+                          cut(change.get("summary") or ""), re.I)
+        if not found or (found[2] and found[2].lower() != found[4].lower()):  # 512 MB to 2 GB: not compared
+            return False
+        old, new = found[1], found[3]
+    try:
+        return float(new) > float(old)
+    except (TypeError, ValueError):
+        return False
+
+
+def cannot_cause(change, error):
+    """Why this change does not fit the failure, or None. It only ever lowers blame: nothing is cleared by it."""
+    if change["kind"] in ("config", "infra") and gave_more_room(change, error):
+        return "it raised the limit that the error says was exceeded"
+    note_text = cut(change.get("summary") or "")
+    if (change["kind"] == "permission" and re.search(DENIED, error, re.I) and re.match(r"(grant|add)\b", note_text, re.I)
+            and not re.search(r"revok|remov|den[iy]|replac|narrow|restrict|rotat|instead", note_text, re.I)):
+        return "it only granted access, and the error is that access was refused"
+    return None
+
+
 def candidates(bundle, records):
     """Return (unranked candidates, ruled_out)."""
     errors = readable(records)
@@ -312,6 +351,8 @@ def candidates(bundle, records):
                               "evidence": ids})
             continue
         explained.update(naming)
+        error = " ".join(r["text"] for r in errors if r["id"] in naming or r["id"] in matched)
+        cannot = [cannot_cause(c, error) for c in group]
         primary = next((c for c in group if c.get("old_file")), group[0])
         found.append({"id": event, "type": "change", "change_id": primary["id"], "component": primary["component"],
                       "failure_class": kind, "description": authored(primary["summary"]),
@@ -320,7 +361,8 @@ def candidates(bundle, records):
                       "diff": diff_of(primary),
                       # log text can be forged, so only the run's own error raises confidence
                       "flags": {"error_names_object": any(r["source"] == "runs" and r["id"] in named for r in errors),
-                                "explains_error": strong, "one_word": len(shared) == 1}})
+                                "explains_error": strong, "one_word": len(shared) == 1,
+                                "cannot": cannot[0] if all(cannot) else None}})
 
     standalone = {}
     for r in errors:
@@ -386,6 +428,8 @@ def rank(found, coverage, end, replays):
         if c.get("conflicted"):  # sources that disagree cap the answer exactly as a missing source does
             seen["agreement"] = "missing"
         c["confidence"] = confidence(c["flags"], seen, c["replay"])
+        if c["flags"].get("cannot") and c["replay"] != "confirmed":  # a replay is evidence; a description is not
+            c["confidence"] = "insufficient"
         if c["type"] == "playbook":
             # with lineage missing, a change on another component may sit upstream, where nothing can link it
             unseen = seen["lineage"] == "missing" and c["flags"].get("maybe_upstream")

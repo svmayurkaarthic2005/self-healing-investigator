@@ -100,14 +100,15 @@ lineage.json  {"components":[{"id","type":"table|job|api|service","depends_on":[
 runs.jsonl    {"id","time","component","status":"success|failed","rows","nulls":{"col":n},"total",
                "error": null or {"category","column","text"},"inputs":[component ids],"code_version"}
 changes.jsonl {"id","time","component","kind":"sql|schema|config|permission|infra|code","summary",
-               "object" (column, key or file changed),"old_file","new_file","event_id"}
+               "object" (column, key or file changed),"old_file","new_file","old_value","new_value","event_id"}
 logs/<component>.log   one line per entry: "<ISO time> <LEVEL> <text>"
 data/*.csv             small input tables, under 1,000 rows
 sql/*.sql              old and new versions of each changed query
 ```
 
 Records describing the same underlying event (a commit and its deploy) share `event_id`.
-`old_file` and `new_file` are paths relative to the bundle folder, or null.
+`old_file` and `new_file` are paths relative to the bundle folder, or null. `old_value` and `new_value` are optional
+recorded numbers for a setting; they outrank what the summary says.
 
 Optional, per component in `lineage.json`: `criticality` (`critical | high | normal | non_production`) and
 `sla_deadline` (ISO 8601). Optional, per component in `coverage`: `lineage`. The loader defaults none of them.
@@ -144,7 +145,8 @@ Rules in order: refuted gives insufficient; a failed run's error that names the 
 confirmed replay, gives high; any one of those three gives medium; an errors-only candidate whose class shows in both
 a failed run and a log gives medium; otherwise insufficient. `missing` coverage on a needed source, or a conflict in
 cited records, caps at medium. A tie at the top gives `insufficient_evidence`. An errors-only candidate is
-insufficient when the change history is missing.
+insufficient when the change history is missing. Without a confirmed replay, a change stays insufficient when it
+raised the very limit the error says was exceeded, or only granted access before access was refused.
 
 A record is admissible only from the alert component or upstream of it, after that component's last good run.
 Readings used by the code:

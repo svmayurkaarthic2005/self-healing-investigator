@@ -1183,6 +1183,41 @@ def check_outage_starts_at_the_service_that_logged_it():
     assert got["verdict"] == "insufficient_evidence", ("the job's own change was lost", got["candidates"])
 
 
+def check_change_in_the_wrong_direction_is_not_blamed():
+    """More memory cannot be why memory ran out, and a grant cannot be why access was refused."""
+    oom = "worker ran out of memory"
+    raised = {"id": "c-9", "time": "2026-11-04T22:00:00Z", "component": "label_print", "kind": "config",
+              "summary": "Raise the worker memory from 2 GB to 8 GB", "object": "worker_memory"}
+    lowered = {**raised, "summary": "Lower the worker memory from 8 GB to 2 GB"}
+    for change, want in ((raised, "insufficient_evidence"), (lowered, "root_cause_found"),
+                         # recorded values outrank what the author wrote
+                         ({**raised, "old_value": 8, "new_value": 2}, "root_cause_found"),
+                         ({**lowered, "old_value": 2, "new_value": 8}, "insufficient_evidence")):
+        got = one_failed_run(oom, [change])
+        assert got["verdict"] == want, (change, got["verdict"], got["candidates"])
+        if want == "insufficient_evidence":
+            assert any("c-9" in m and "cannot" in m for m in got["missing_evidence"]), got["missing_evidence"]
+
+    denied = "permission denied: the reader role is missing on the source"
+    grant = {**raised, "kind": "permission", "summary": "Grant the reader role on the source", "object": "reader role"}
+    for summary, want in ((grant["summary"], "insufficient_evidence"),
+                          ("Remove the reader role on the source", "root_cause_found"),
+                          ("Grant the writer role instead of the reader role on the source", "root_cause_found")):
+        got = one_failed_run(denied, [{**grant, "summary": summary}])
+        assert got["verdict"] == want, (summary, got["verdict"], got["candidates"])
+
+
+def check_change_the_job_ran_well_after_is_not_blamed():
+    """The job succeeded with the change in place, so naming its object is not enough to blame it."""
+    change = {"id": "c-9", "time": "2026-11-03T22:00:00Z", "component": "label_print", "kind": "config",
+              "summary": "Point the job at the new folder", "object": "out_dir"}
+    error = "cannot open out_dir: no such folder"
+    got = one_failed_run(error, [change])  # the run of the 4th succeeded after it
+    assert not any(c["change_id"] == "c-9" for c in got["candidates"]), got["candidates"]
+    got = one_failed_run(error, [{**change, "time": "2026-11-04T22:00:00Z"}])
+    assert got["verdict"] == "root_cause_found", got["candidates"]
+
+
 def check_access_edit_in_configuration_is_not_cleared():
     """A role or grant edited as configuration, in other words than the error, is not "no change did this"."""
     error = "permission denied while reading the source"
@@ -2693,6 +2728,7 @@ if __name__ == "__main__":
                   check_run_with_no_value_is_not_a_good_run, check_permission_change_upstream_is_not_cleared,
                   check_model_screen_reads_what_the_model_reads,
                   check_downstream_claim_needs_complete_lineage,
+                  check_change_in_the_wrong_direction_is_not_blamed, check_change_the_job_ran_well_after_is_not_blamed,
                   check_outage_starts_at_the_service_that_logged_it, check_access_edit_in_configuration_is_not_cleared,
                   check_one_shared_word, check_unlinked_changes, check_explaining_change, check_upstream_data, check_error_correlation, check_merged_masking, check_replay_total, check_secrets_and_quoted_sql, check_web_review, check_sql_reading_and_limits, check_review_findings, check_model_limits, check_format_and_folder, check_decision, check_conflicts, check_diff_and_summary, check_forged_logs_and_flags, check_history, check_added_class, check_tool_calls, check_group, check_severity, check_build, check_mask, check_admissibility, check_confidence, check_rules, check_bundles,
                   check_zoned_times, check_replay_safety, check_rejected_replay, check_gaps,

@@ -233,6 +233,8 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
   and a half times the highest of earlier successful runs), `not_seen` (coverage incomplete), `located` (an error of no known kind: where, not why), `several_fit`, `not_linked` (coverage complete,
   candidates but none supported), `contradicted` (the symptom is older than the suspected change) or `nothing_found`. It never changes the verdict or the confidence.
 - Among candidates with equal support, one that a replay refuted is listed last.
+- A false alarm is also `doubtful` when the job's latest run is older, at the alert, than 1.5 times its longest earlier
+  wait, or when that run's log disputes its record. Planted instructions in a log line are ignored.
 - A change is `insufficient`, whatever the replay says, if the last run before it, of the job that produced the signal,
   had already failed with the same error (dates and long numbers aside), or had returned the alerted wrong value to
   within 1% of the range.

@@ -461,6 +461,10 @@ How to read this honestly:
   count as evidence, so the cause is found only once the job is called something else. The other two are one incident
   where the tool abstains either way but names a different starting job. This shows there is no lookup table; it does
   not show that new kinds of failure are understood.
+- **A normal number is not enough for a false alarm.** The answer is insufficient evidence if the job has not run for
+  longer than it ever waited before, or if the run's own log gives another row count or total, or holds an error for a
+  run recorded as successful. Holidays and late data that leaves these signs normal are still not recognised. These rules
+  changed no score on any set.
 - **A change is challenged before it is blamed.** If the job's last run before the change had already failed with the
   same words, or already returned the same wrong value, the change did not start it, even when a replay says undoing it
   would move the number. This was written after probing our own incidents, where a confirmed replay still blamed such a

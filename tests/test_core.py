@@ -1422,6 +1422,30 @@ def check_change_is_not_blamed_for_a_symptom_older_than_itself():
     assert earlier("HTTP 500 from partner", "HTTP 429 from partner") is None, "a status code is part of the failure"
 
 
+def check_false_alarm_needs_a_fresh_reading_that_nothing_disputes():
+    """A normal number settles nothing when it is old, or when the run's own log tells another story. Development
+    fixtures, written from a probe."""
+    def stale(folder, runs):
+        alert = json.loads((folder / "alert.json").read_text(encoding="utf-8"))
+        later = datetime.fromisoformat(alert["time"].replace("Z", "+00:00")) + timedelta(days=9)
+        alert["time"] = later.strftime("%Y-%m-%dT%H:%M:%SZ")
+        (folder / "alert.json").write_text(json.dumps(alert), encoding="utf-8")
+        return runs
+
+    def logged(line):
+        def change(folder, runs):
+            with (folder / "logs" / f"{runs[-1]['component']}.log").open("a", encoding="utf-8", newline="\n") as log:
+                log.write(f"{runs[-1]['time']} {line}\n")
+            return runs
+        return change
+    for edit_runs, word in ((stale, "old"), (logged("INFO finished rows=0"), "rows=0"),
+                            (logged("ERROR upstream file was cut short"), "ERROR")):
+        got = changed_copy("false_alarm", edit_runs)
+        assert got["verdict"] == "insufficient_evidence" and got["basis"]["kind"] == "doubtful", (word, got["verdict"])
+        assert any(word in m for m in got["missing_evidence"]), (word, got["missing_evidence"])
+    assert changed_copy("false_alarm", logged("INFO finished without trouble"))["verdict"] == "false_alarm"
+
+
 def check_replay_when_the_day_before_was_a_small_day():
     """The earlier run shows that the replay is faithful; it need not fall in the range expected of the alerted day."""
     parts = {"parcels": ("table", []), "parcel_export": ("job", ["parcels"])}
@@ -3004,6 +3028,7 @@ if __name__ == "__main__":
                   check_answer_does_not_depend_on_names, check_unknown_error_is_not_a_root_cause,
                   check_false_alarm_is_challenged_by_the_other_numbers,
                   check_change_is_not_blamed_for_a_symptom_older_than_itself,
+                  check_false_alarm_needs_a_fresh_reading_that_nothing_disputes,
                   check_replay_when_the_day_before_was_a_small_day,
                   check_vague_failure_after_an_upstream_one_is_its_effect, check_change_on_what_a_job_reads_can_be_linked,
                   check_component_named_in_words_is_recognised,

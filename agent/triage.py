@@ -41,6 +41,11 @@ def doubt(bundle, run):
     past = [r for r in runs_of(bundle, run["component"]) if r["status"] == "success" and ts(r["time"]).date() < day]
     same_day = [r for r in past if ts(r["time"]).weekday() == day.weekday()]
     past = same_day if len(same_day) >= 2 else past
+    ran = [ts(r["time"]) for r in runs_of(bundle, run["component"])]
+    gaps = [b - a for a, b in zip(ran, ran[1:]) if a < ts(run["time"])]
+    # longer than any wait between its runs so far, so weekends and weekly jobs are not stale
+    if len(gaps) >= 2 and ran[-1] == ts(run["time"]) and ts(bundle["alert"]["time"]) - ran[-1] > 1.5 * max(gaps):
+        return f"a current reading of {run['component']}: its last run, {run['id']}, is old next to how often it ran"
     if len(past) < 2:
         return None
     for column, count in sorted((run.get("nulls") or {}).items()):

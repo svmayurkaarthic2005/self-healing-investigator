@@ -63,6 +63,11 @@ def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
     if check["false_alarm"]:
         verdict, level, winner = "false_alarm", "medium", None
         coverage_gaps = []
+        if not check.get("doubt") and len(check["evidence"]) > 1:  # does the run's own log tell another story?
+            said = evidence.conflicts([evidence.as_record(s, x) for s in ("logs", "runs") for x in bundle[s]
+                                       if s == "runs" or causes.cut(x["text"])])  # a planted order is not a report
+            check["doubt"] = next((f"which is right: {x['text']}" for x in said
+                                   if x["records"][0] == check["evidence"][1]), None)
         if check.get("doubt"):  # no cause is looked for; the reader is told what disagrees
             verdict, level, coverage_gaps = "insufficient_evidence", "insufficient", [check["doubt"]]
             replayed["reason"] = "no cause was looked for"

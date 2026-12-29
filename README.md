@@ -376,8 +376,34 @@ These six are no longer unseen.
 role revocation and a false alarm). Over the 30 runs it had 7 correct, 18 correct_abstain, 3 unexplained_abstain,
 0 confident_wrong and 2 other. It blamed no wrong change, but it abstained on two incidents that had a findable cause
 (a filter regression and a change beside a harmless one), and on an outage it gave the right verdict at `medium` but
-named the job and not the outside service as where it started. The baseline was not run. A set this small says little
-either way.
+named the job and not the outside service as where it started. The baseline was not run. On a later check, the sample
+data of two of the six (the filter regression and the change beside a harmless one) does not reproduce the numbers in
+their own logs, so replay could not have proved those two. The recorded score stands.
+
+**Two more sets, each scored once with the rules frozen first.** Both writers were given the format document and the same
+request, with nothing hidden from the agent in the last column:
+
+| set | rules frozen at | correct | correct_abstain | unexplained_abstain | confident_wrong | fully right |
+|---|---|---|---|---|---|---|
+| six by ChatGPT | `2bf77df` | 5 | 20 | 5 | 0 | **1 of 6** |
+| six by Gemini | `9097904` | 7 | 21 | 2 | 0 | **4 of 6** |
+
+The ChatGPT set exposed a general fault. Replay refused to start when the day before the alert was a small day, because
+that day fell outside the range expected of the alerted day. We fixed that, froze the rules again, and only then read the
+Gemini set. Scored again with the fix, the ChatGPT set is 3 of 6, but it is no longer unseen. So 4 of 6 is the figure to
+judge by, and it is one small set written by a model.
+
+| Gemini incident | what happened with nothing hidden |
+|---|---|
+| `billing_invoice_duplication` | right: a join that lost its filter, confirmed by replay |
+| `warehouse_grant_revoked` | right: the role change, and the job it broke first |
+| `fx_api_rate_limit` | right: no change to blame, and it started at the outside API |
+| `loyalty_points_drop_with_red_herring` | right: the filter change, not the harmless sort beside it |
+| `holiday_pos_false_alarm` | abstained: the only sign of the holiday is a note in the log and the data |
+| `blind_partner_drop` | right verdict, but named a starting component where the answer has none |
+
+Still missed in the ChatGPT set: a setting changed on a table, which cannot be replayed, and a rate limit that only a
+log line shows, because a log line alone is not allowed to carry a verdict.
 
 How to read this honestly:
 

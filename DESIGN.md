@@ -120,9 +120,9 @@ All figures are runs: each incident with nothing hidden and with each of four so
 | six incidents added after Phase 2 to 8, answers recorded first | 30 | 2 |
 | four incidents another AI model wrote from the format document only | 20 | 1 |
 
-The first two sets changed the rules, so their 0 of 80 shows only that the rules do what was intended. The third came
-from a ChatGPT chat with memory off: 1 of 4 fully right with nothing hidden (model alone: 2). Six more, rules frozen at
-`8ad24c2`, gave 2 of 6. No person outside the team has written a set.
+The first two sets changed the rules, so their 0 of 80 shows only that the rules do what was intended. Fully right with
+nothing hidden, for sets AI models wrote: 1 of 4, 0 of 6 (one run confidently wrong), then with rules frozen first 2, 1
+and 4 of 6 (the last by Gemini; 0 of 90 runs confidently wrong). No person outside the team has written a set.
 
 ## 10. Known limits
 

@@ -58,12 +58,24 @@ SUSPICIOUS = (
 )
 
 
+def unmarked(text):
+    """The text without the model prompt's block markers, including any that form once others are gone."""
+    if "<<<" not in text and ">>>" not in text:
+        return text
+    kept = []
+    for ch in text:
+        kept.append(ch)
+        if ch in "<>" and kept[-3:] == [ch] * 3:
+            del kept[-3:]
+    return "".join(kept)
+
+
 def suspicious(records):
     """[{record_id, matched_rule}] for records whose text tries to instruct."""
     return [{"record_id": r["id"], "matched_rule": name}
             for r in records for name, pattern in SUSPICIOUS
             # nor does a line break hide a phrase, or a block marker that the model's prompt will take out
-            if re.search(pattern, " ".join(re.sub("<<<|>>>", "", r["text"]).split()), re.I)]
+            if re.search(pattern, " ".join(unmarked(r["text"]).split()), re.I)]
 
 
 def cut(text):

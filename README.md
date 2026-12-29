@@ -456,11 +456,10 @@ How to read this honestly:
   and found one such claim, now fixed; there are 0 on the sixteen incidents and on the 28 written by AI models. A claim
   can still draw the wrong conclusion from the right facts. The baseline's answer is checked for its ids only.
 - **The answers do not come from names.** `tests/renamed.py` gives every job, table, change, run and date a new made-up
-  value and investigates again. On the 16 incidents and the 34 written by AI models, three renamings each, 145 of 150
-  answers stay the same. Three differences are `bucket_access`: its own name holds a word of the error, which does not
-  count as evidence, so the cause is found only once the job is called something else. The other two are one incident
-  where the tool abstains either way but names a different starting job. This shows there is no lookup table; it does
-  not show that new kinds of failure are understood.
+  value and investigates again. On the 16 incidents and the 34 written by AI models, three renamings each, 147 of 150
+  answers stay the same. The other 3 are `bucket_access`: its own name holds a word of the error, which does not count
+  as evidence, so the cause is found only once the job is called something else. This shows there is no lookup table; it
+  does not show that new kinds of failure are understood.
 - **A normal number is not enough for a false alarm.** The answer is insufficient evidence if the job has not run for
   longer than it ever waited before, or if the run's own log gives another row count or total, or holds an error for a
   run recorded as successful. Holidays and late data that leaves these signs normal are still not recognised. These rules

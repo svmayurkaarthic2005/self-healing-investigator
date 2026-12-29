@@ -1446,6 +1446,30 @@ def check_false_alarm_needs_a_fresh_reading_that_nothing_disputes():
     assert changed_copy("false_alarm", logged("INFO finished without trouble"))["verdict"] == "false_alarm"
 
 
+def check_a_tie_names_no_starting_job():
+    """Abstaining between two equally weak changes must not pick one by how their ids sort."""
+    def started(first_id, second_id):
+        day = "2027-01-0{}T06:00:00Z".format
+        files = {
+            "alert.json": [{"id": "al-1", "time": "2027-01-03T08:00:00Z", "component": "report", "signal": "wrong_metric",
+                            "metric": "total", "observed": 10, "expected_range": [50, 70], "message": "Total below range"}],
+            "lineage.json": {"components": [{"id": "source", "type": "job", "depends_on": []},
+                                            {"id": "report", "type": "job", "depends_on": ["source"]}],
+                             "coverage": {j: dict.fromkeys(("logs", "runs", "changes"), "complete") for j in ("source", "report")}},
+            "changes.jsonl": [{"id": i, "time": "2027-01-02T12:00:00Z", "component": job, "kind": "deploy",
+                               "summary": "Routine release"} for i, job in ((first_id, "source"), (second_id, "report"))],
+            "runs.jsonl": [{"id": f"r{n}", "time": day(n), "component": "report", "status": "success", "rows": 5,
+                            "total": total} for n, total in ((1, 60), (2, 60), (3, 10))]}
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, body in files.items():
+                lines = "".join(json.dumps(x) + "\n" for x in body) if name.endswith("l") else None
+                (Path(tmp) / name).write_text(lines or json.dumps(body), encoding="utf-8")
+            got = investigate(Path(tmp))
+        assert got["verdict"] == "insufficient_evidence", got["verdict"]
+        return got["first_component"]
+    assert started("a-1", "b-1") == started("b-1", "a-1") == "report"
+
+
 def check_replay_when_the_day_before_was_a_small_day():
     """The earlier run shows that the replay is faithful; it need not fall in the range expected of the alerted day."""
     parts = {"parcels": ("table", []), "parcel_export": ("job", ["parcels"])}
@@ -3029,6 +3053,7 @@ if __name__ == "__main__":
                   check_false_alarm_is_challenged_by_the_other_numbers,
                   check_change_is_not_blamed_for_a_symptom_older_than_itself,
                   check_false_alarm_needs_a_fresh_reading_that_nothing_disputes,
+                  check_a_tie_names_no_starting_job,
                   check_replay_when_the_day_before_was_a_small_day,
                   check_vague_failure_after_an_upstream_one_is_its_effect, check_change_on_what_a_job_reads_can_be_linked,
                   check_component_named_in_words_is_recognised,

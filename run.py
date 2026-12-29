@@ -26,6 +26,12 @@ def from_project(folder):
         return Path(folder).resolve().as_posix()
 
 
+def leading(ranked):
+    """The component of the best-supported candidates, or None when equals disagree: ids must not break the tie."""
+    top = {c["component"] for c in ranked if causes.order(c)[:-1] == causes.order(ranked[0])[:-1]}
+    return top.pop() if len(top) == 1 else None
+
+
 def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
     """Return the report package for one incident in the folder. Appends one entry per step to trace."""
     trace = [] if trace is None else trace
@@ -106,7 +112,7 @@ def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
     if verdict != "false_alarm":
         blind = [c for c in closure(bundle) if "missing" in coverage.get(c, {}).values()]
         first = (writers[origins[0]["component"]] if len(origins) == 1 else None) or \
-            (winner or (ranked[0] if ranked else None) or {}).get("component") or \
+            (winner or {}).get("component") or leading(ranked) or \
             (blind[-1] if blind else alert["component"])
     below, seen = downstream_impact(bundle, alerts, first)
     impact = severity.severity(bundle, first)

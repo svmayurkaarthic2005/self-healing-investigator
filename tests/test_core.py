@@ -1282,6 +1282,34 @@ def check_component_named_in_words_is_recognised():
     assert got["first_component"] == "shipment_ingest", got["candidates"]
 
 
+def check_replay_when_the_day_before_was_a_small_day():
+    """The earlier run shows that the replay is faithful; it need not fall in the range expected of the alerted day."""
+    parts = {"parcels": ("table", []), "parcel_export": ("job", ["parcels"])}
+    day = "2026-11-04,P-1,kept\n2026-11-04,P-2,sent\n"
+    data = "parcel_date,parcel_id,state\n" + day + "".join(
+        f"2026-11-05,Q-{n},{'sent' if n < 4 else 'kept'}\n" for n in range(10))
+    old = "SELECT parcel_id FROM parcels WHERE parcel_date = CAST($run_date AS DATE)"
+    change = {"id": "c-3", "time": "2026-11-04T20:00:00Z", "component": "parcel_export", "kind": "sql",
+              "summary": "Export kept parcels only", "object": "state", "old_file": "sql/old.sql",
+              "new_file": "sql/parcel_export.sql"}
+
+    def told(before=2, when="2026-11-04T20:00:00Z", expected=(9, 11), status="success"):
+        runs = [{"id": f"r-{d}", "time": f"2026-11-{d}T02:00:00Z", "component": "parcel_export", "status": s,
+                 "rows": n, "total": n, "error": None} for d, s, n in (("04", status, before), ("05", "success", 6))]
+        files = {"sql/old.sql": old, "sql/parcel_export.sql": old + " AND state = 'kept'", "data/parcels.csv": data}
+        alert = {"signal": "wrong_metric", "metric": "rows", "observed": 6, "expected_range": list(expected)}
+        with tempfile.TemporaryDirectory() as tmp:
+            return investigate(small_bundle(Path(tmp), parts, runs, [{**change, "time": when}], files=files, alert=alert))
+
+    got = told()
+    assert got["verdict"] == "root_cause_found" and got["candidates"][0]["change_id"] == "c-3", got["missing_evidence"]
+    assert got["candidates"][0]["confidence"] == "medium", got["candidates"]
+    # the earlier run is not reproduced, came after the change, or failed; or reverting does not mend the alerted day
+    for case in ({"before": 3}, {"when": "2026-11-04T01:00:00Z"}, {"status": "failed"}, {"expected": (20, 30)}):
+        got = told(**case)
+        assert got["verdict"] == "insufficient_evidence", (case, got["candidates"])
+
+
 def check_vague_failure_after_an_upstream_one_is_its_effect():
     """A job that fails in vague words after a job it reads failed is not a second cause; one with its own reason is."""
     parts = {"scan_load": ("job", []), "route_plan": ("job", ["scan_load"])}
@@ -2832,6 +2860,7 @@ if __name__ == "__main__":
                   check_run_with_no_value_is_not_a_good_run, check_permission_change_upstream_is_not_cleared,
                   check_model_screen_reads_what_the_model_reads,
                   check_downstream_claim_needs_complete_lineage,
+                  check_replay_when_the_day_before_was_a_small_day,
                   check_vague_failure_after_an_upstream_one_is_its_effect, check_change_on_what_a_job_reads_can_be_linked,
                   check_component_named_in_words_is_recognised,
                   check_change_in_the_wrong_direction_is_not_blamed, check_direction_is_not_taken_from_logs_or_other_numbers,

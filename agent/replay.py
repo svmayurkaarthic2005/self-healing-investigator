@@ -11,7 +11,7 @@ import duckdb
 from .evidence import last_good_run, record
 from .load import BundleError, note, ts
 from .mask import NAMES, mask
-from .triage import closure, in_range, observed_run
+from .triage import closure, in_range, observed_run, runs_of
 
 NOTE = ("Replay is an approximate check on sample data in DuckDB. "
         "It does not prove behaviour in production.")
@@ -257,6 +257,13 @@ def replay(bundle, records, found, kept=None):
     bad_run = observed_run(bundle)
     target = bad_run and bad_run["component"]
     good_run = last_good_run(bundle, target, bad_run) if bad_run else None
+    if bad_run and not good_run:
+        # the range is the alerted day's, and an earlier day can rightly fall outside it. The run before the SQL changed
+        # still shows whether the replay is faithful; whether a revert mends the alerted day is judged on that day alone
+        first = min(ts(c["time"]) for c in changed)
+        good_run = next((r for r in reversed(runs_of(bundle, target)[:-1])
+                         if r["status"] == "success" and ts(r["time"]) < first), None)
+        section["earlier_run_outside_range"] = bool(good_run)
     if not good_run:
         return skip("no failing run with an earlier good run to compare against")
 
@@ -432,6 +439,8 @@ def measure(bundle, replayed, kept, winner):
     current = bad["replayed"]
     reverted = {**entry["replayed"], "columns": columns}
     last_good = {"run_id": good["run_id"], **good["logged"], "columns": good_columns}
+    if replayed.get("earlier_run_outside_range"):
+        last_good["outside_range"] = True
     found = {"status": "measured", "note": NOTE, "change_id": change["id"],
              "component": run.get("component", change["component"]), "day": str(run.get("time", ""))[:10],
              "current": current, "reverted": reverted, "last_good": last_good, "samples": {}}

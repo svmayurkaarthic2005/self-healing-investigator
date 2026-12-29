@@ -182,7 +182,8 @@ external access is disabled and the configuration locked. Bundle SQL must be a s
 
 - A changed job uses the change's `old_file`/`new_file`; an unchanged job uses `sql/<component>.sql`.
 - A job's optional `total_column` in `lineage.json` names the column summed into `total`; otherwise it is the row count.
-- Baselines: old SQL against the last good run, new SQL against the failing run. Rows and nulls exact, total within
+- Baselines: old SQL against the last good run, new SQL against the failing run. With no earlier run inside the alerted
+  day's range, the last successful run before the first SQL change is used, and the report says so. Rows and nulls exact, total within
   0.001 percent, failures by category and column. A mismatch gives `replay_rejected`, and no replay evidence.
 - A reverted candidate is `confirmed` if the result succeeds, is inside `expected_range` and differs from the bad
   baseline; otherwise `refuted`. A candidate with no SQL to revert is `not_run`. One replay is stopped after 30 seconds,

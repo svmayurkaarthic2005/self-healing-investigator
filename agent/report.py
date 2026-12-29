@@ -183,13 +183,14 @@ def measured(m):
             (("rows", "rows"), ("total", "total"))]
     rows += [[f"empty in {c}", *(share(side, c) for side in sides)] for c in columns]
     rows.append(["columns", *(", ".join(side.get("columns", ())) or "no output" for side in sides)])
+    before = "earlier run, outside the alerted day's range" if m["last_good"].get("outside_range") else "last good run"
     body = (f"<p>Only the output of {_e(m['component'])} is compared, for {_e(m['day'])}, with change "
             f"{_e(m['change_id'])} reverted.</p>"
             + "".join(f"<p><b>Warning: {_e(w)}</b></p>" for w in m["warnings"])
-            + _table(["", "current", "reverted", f"last good run ({m['last_good']['run_id']}, as logged)"], rows))
+            + _table(["", "current", "reverted", f"{before} ({m['last_good']['run_id']}, as logged)"], rows))
     renamed = [f"{a} to {b}" for a, b in m["columns_renamed"]]
     # with no output from the failing run, "renamed: none" is about the last good run, not about the change
-    since = "Compared with the last good run: " if "row_diff" in m else ""
+    since = f"Compared with the {before}: " if "row_diff" in m else ""
     body += "<p>" + _e(since + "; ".join(f"columns {word}: {', '.join(x) or 'none'}" for word, x in
                                  (("added", m["columns_added"]), ("removed", m["columns_removed"]),
                                   ("renamed", renamed)))) + "</p>"

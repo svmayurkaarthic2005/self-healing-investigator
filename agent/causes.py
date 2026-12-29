@@ -151,8 +151,9 @@ def may_be_upstream(bundle, component):
     good, first = failure_window(bundle, component)
     since = good if first else None  # with no failed run there is no window to call a change stale by
     until = first or ts(bundle["alert"]["time"])
+    # only the files can clear a change here (same_code), never its message
     return any(x["component"] != component and not depends(bundle, x["component"], component)  # known downstream
-               and not harmless_reason(x) and (not since or since < ts(x["time"])) and ts(x["time"]) <= until
+               and x.get("same_code") is not True and (not since or since < ts(x["time"])) and ts(x["time"]) <= until
                for x in bundle["changes"])
 
 

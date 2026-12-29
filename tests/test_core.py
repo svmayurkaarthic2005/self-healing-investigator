@@ -1138,10 +1138,16 @@ def check_hidden_lineage_does_not_clear_a_change_elsewhere():
     # a change that could not have caused this is no reason to abstain
     for why, edit in (("made before the last good run", {"time": "2026-11-03T09:00:00Z"}),
                       ("made after the first failure", {"time": "2026-11-05T02:05:00Z"}),
-                      ("only a comment", {"kind": "code", "summary": "Add a comment to the listener"})):
+                      ("only a comment, as the files show", {"kind": "code", "old_file": "sql/old.sql",
+                                                             "new_file": "sql/new.sql"})):
         with tempfile.TemporaryDirectory() as tmp:
-            folder = small_bundle(Path(tmp), parts, runs, [{**upstream[0], **edit}], log)
+            folder = small_bundle(Path(tmp), parts, runs, [{**upstream[0], **edit}], log,
+                                  files={"sql/old.sql": "SELECT 1", "sql/new.sql": "-- listener\nSELECT 1"})
             assert investigate(folder, "lineage")["verdict"] == "root_cause_found", why
+    with tempfile.TemporaryDirectory() as tmp:  # a message that only says "comment" clears nothing
+        said = {"kind": "code", "summary": "Tidy a comment, and move the listener to another port"}
+        folder = small_bundle(Path(tmp), parts, runs, [{**upstream[0], **said}], log)
+        assert investigate(folder, "lineage")["verdict"] == "insufficient_evidence", "a commit message cleared it"
     below = {**parts, "digest": ("report", ["packer"])}
     with tempfile.TemporaryDirectory() as tmp:  # lineage partly known: the changed report is downstream
         folder = small_bundle(Path(tmp), below, runs, [{**upstream[0], "component": "digest"}], log)

@@ -134,7 +134,7 @@ A class may name a `change_kind`. A change of that kind just before the failures
 `insufficient` even when the two share no word, and the change is listed in `missing_evidence`.
 
 With lineage missing, an errors-only candidate stays `insufficient` when another component, not known to be
-downstream, has a change that is not cosmetic, after the failing component's last good run and no later than its first
+downstream, has a change that its files do not show to be comments or whitespace only, after the failing component's last good run and no later than its first
 failure (or the alert, when no run failed): that component may be upstream.
 
 Rules in order: refuted gives insufficient; a failed run's error that names the object or shares two words, plus a

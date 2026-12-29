@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import duckdb
@@ -1370,6 +1371,55 @@ def check_false_alarm_is_challenged_by_the_other_numbers():
         assert got["verdict"] == "insufficient_evidence", (word, got["verdict"])
         assert got["basis"]["kind"] == "doubtful" and any(word in m for m in got["missing_evidence"]), (
             word, got["basis"], got["missing_evidence"])
+
+
+def with_earlier_run(name, *statuses, reword=None, shift=0):
+    """The incident with runs added just before its change, the last one minutes before it. "bad" repeats the
+    symptom of the run behind the alert; "good" is the last successful run again."""
+    def add(folder, runs):
+        change = json.loads((folder / "changes.jsonl").read_text(encoding="utf-8").splitlines()[0])
+        alert = json.loads((folder / "alert.json").read_text(encoding="utf-8"))
+        alert = alert[0] if isinstance(alert, list) else alert
+        bad = [r for r in runs if r["status"] == "failed" or r.get(alert["metric"]) == alert["observed"]][-1]
+        good = [r for r in runs if r["component"] == bad["component"] and r["status"] == "success" and r != bad][-1]
+        at = datetime.fromisoformat(change["time"].replace("Z", "+00:00"))
+        for n, status in enumerate(statuses):
+            run = dict(bad if status == "bad" else good, id=f"run-earlier-{n}",
+                       time=(at - timedelta(minutes=len(statuses) - n)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            if shift and status == "bad":
+                run[alert["metric"]] += shift
+            if reword and status == "bad":
+                run["error"] = {**run["error"], "text": reword}
+            runs.append(run)
+        return runs
+    return changed_copy(name, add)
+
+
+def check_change_is_not_blamed_for_a_symptom_older_than_itself():
+    """Written after a probe of these incidents, so a regression test, not a blind one."""
+    def blamed(got):
+        return got["candidates"][0]["change_id"] if got["verdict"] == "root_cause_found" else None
+    for name in ("sql_bug", "schema_change", "cascade", "app_code", "out_of_memory", "perm_denied"):
+        assert blamed(investigate(ROOT / "incidents" / name)), name
+        got = with_earlier_run(name, "bad")
+        assert not blamed(got), (name, blamed(got), got["confidence"])
+        assert any("run-earlier-0" in m and "before" in m for m in got["missing_evidence"]), (name, got["missing_evidence"])
+    # controls: a symptom that had gone away again, or another failure, says nothing about this one
+    for name, got in (("app_code", with_earlier_run("app_code", "bad", "good")),
+                      ("app_code", with_earlier_run("app_code", "bad", reword="disk quota exceeded on scratch volume"))):
+        assert blamed(got), (name, got["verdict"], got["missing_evidence"])
+    # wrong too, but not the same value: the made-up run cannot be replayed, so only this rule's silence is checked
+    other = with_earlier_run("sql_bug", "bad", shift=-400)
+    assert other["basis"]["kind"] != "contradicted" and not any("symptom before" in m for m in other["missing_evidence"])
+    bundle = {"alert": {"id": "a", "time": "2027-01-03T00:00:00Z", "component": "j", "metric": "rows", "observed": 0,
+                        "expected_range": [9, 11]}, "components": {"j": {}}, "runs": []}
+
+    def earlier(then, now):
+        bundle["runs"] = [{"id": f"r{n}", "time": f"2027-01-0{n}T00:00:00Z", "component": "j", "status": "failed",
+                           "error": {"text": text}} for n, text in ((1, then), (2, now))]
+        return causes.already_there(bundle, [{"time": "2027-01-01T12:00:00Z"}])
+    assert earlier("2027-01-01 upload 88123 refused", "2027-01-02 upload 90456 refused") == "r1"
+    assert earlier("HTTP 500 from partner", "HTTP 429 from partner") is None, "a status code is part of the failure"
 
 
 def check_replay_when_the_day_before_was_a_small_day():
@@ -2953,6 +3003,7 @@ if __name__ == "__main__":
                   check_claims_say_only_what_their_records_say, check_report_says_whether_the_cause_was_tested,
                   check_answer_does_not_depend_on_names, check_unknown_error_is_not_a_root_cause,
                   check_false_alarm_is_challenged_by_the_other_numbers,
+                  check_change_is_not_blamed_for_a_symptom_older_than_itself,
                   check_replay_when_the_day_before_was_a_small_day,
                   check_vague_failure_after_an_upstream_one_is_its_effect, check_change_on_what_a_job_reads_can_be_linked,
                   check_component_named_in_words_is_recognised,

@@ -33,6 +33,11 @@ def basis(verdict, winner, ranked, coverage, doubt=None):
                                                 "reproduced and nothing was undone to see it go away."}
     if any(status != "complete" for sources in coverage.values() for status in sources.values()):
         return {"kind": "not_seen", "text": "Some evidence could not be seen, so no cause can be named."}
+    old = next((c for c in ranked if c.get("flags", {}).get("already_there")), None)
+    if old:
+        return {"kind": "contradicted", "text": f"The symptom was already there before {old['id']} "
+                                                f"({old['flags']['already_there']}), so that change did not start it, "
+                                                "and nothing else is supported."}
     unknown = next((c for c in ranked if c.get("unknown_kind")), None)
     if unknown:
         return {"kind": "located", "text": f"It failed at {unknown['component']}, but the error there is of no known "
@@ -49,6 +54,8 @@ def gaps(coverage, ranked, why_no_replay=None):
     missing = [f"{source} for {component}: coverage is {status}"
                for component, sources in coverage.items() for source, status in sorted(sources.items())
                if status != "complete"]
+    missing += [f"what caused the symptom before {c['id']}: {c['flags']['already_there']} already showed it, so that change "
+                "did not start it" for c in ranked if c["flags"].get("already_there")]
     if not ranked:
         missing.append("no admissible change record or known error pattern upstream of the alert")
     else:

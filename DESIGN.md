@@ -154,7 +154,7 @@ salaries. A column named like a count or total shows whatever number it holds.
 
 **Other.**
 - Masking is a pattern list: a secret with no known prefix or field name gets through.
-- "Last good run", the run behind an alert and weekday false alarms are heuristics with no tolerance for noise.
+- "Last good run", weekday false alarms and "the symptom predates the change" are heuristics with no noise tolerance.
 - The model's prose can be wrong: the checks catch unknown numbers and names, not false statements.
 - **The incidents are made up**, by us, with tables under 1,000 rows. Nothing was tested on a real platform.
 - **Cut or not built:** live connectors (it reads a folder), applying or rolling back a change, replay of non-SQL

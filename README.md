@@ -456,10 +456,17 @@ How to read this honestly:
   and found one such claim, now fixed; there are 0 on the sixteen incidents and on the 28 written by AI models. A claim
   can still draw the wrong conclusion from the right facts. The baseline's answer is checked for its ids only.
 - **The answers do not come from names.** `tests/renamed.py` gives every job, table, change, run and date a new made-up
-  value and investigates again. On the 16 incidents and the 28 written by AI models, three renamings each, 129 of 132
-  answers stay the same. The other 3 are `bucket_access`: its own name holds a word of the error, which does not count
-  as evidence, so the cause is found only once the job is called something else. This shows there is no lookup table; it
-  does not show that new kinds of failure are understood.
+  value and investigates again. On the 16 incidents and the 34 written by AI models, three renamings each, 145 of 150
+  answers stay the same. Three differences are `bucket_access`: its own name holds a word of the error, which does not
+  count as evidence, so the cause is found only once the job is called something else. The other two are one incident
+  where the tool abstains either way but names a different starting job. This shows there is no lookup table; it does
+  not show that new kinds of failure are understood.
+- **A change is challenged before it is blamed.** If the job's last run before the change had already failed with the
+  same words, or already returned the same wrong value, the change did not start it, even when a replay says undoing it
+  would move the number. This was written after probing our own incidents, where a confirmed replay still blamed such a
+  change. Its first version also counted any out-of-range value and lost two correct answers on the frozen sets; it was
+  narrowed after seeing that, so those sets are not independent evidence for it. It changed no score on any set. It
+  makes the tool more cautious and finds no new causes, and it does not notice an earlier symptom that looked different.
 - **Most named causes are not tested.** Of the 17 example reports, 10 name a cause and 3 of those were tested by undoing
   the change on sample data. The other 7 rest on records, and each report now says which it is. An answer without a
   cause says whether evidence was missing, was there but could not be linked, or held nothing.

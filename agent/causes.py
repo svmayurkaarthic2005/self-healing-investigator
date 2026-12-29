@@ -12,7 +12,7 @@ from .evidence import alert_record, as_record, conflicts, record
 from .load import SOURCES, note, ts
 from .mask import mask
 from .replay import replay
-from .triage import closure, runs_of
+from .triage import closure, observed_run, runs_of
 
 def load_playbooks(path):
     """(class, standalone, pattern) rows; a bad file stops the run with one line."""
@@ -359,6 +359,30 @@ def order(candidate):
             candidate["id"])
 
 
+def already_there(bundle, group):
+    """Id of the run that showed the alerted symptom before these changes existed, so they did not start it: the same
+    job's last run before them had already failed with the same words, or already returned the alerted wrong value."""
+    if not bundle.get("alert"):
+        return None
+    alert, run = bundle["alert"], observed_run(bundle)
+    made = [ts(c["time"]) for c in group if c.get("time")]
+    earlier = [r for r in runs_of(bundle, run["component"]) if ts(r["time"]) < min(made)] if run and made else []
+    if not earlier:
+        return None
+    last, metric = earlier[-1], alert["metric"]
+    if run["status"] == "failed":
+        said = [re.sub(r"\d{4}-\d\d-\d\d(?:[T ][\d:.]+Z?)?|\d{4,}", "0",  # dates and ids differ; status codes do not
+                       str((r.get("error") or {}).get("text") or "")).lower() for r in (run, last)]
+        same = last["status"] == "failed" and said[0] != "" and said[0] == said[1]
+    else:  # only a job whose own output is the alerted value: an upstream one may count on another scale
+        low, high = alert["expected_range"]
+        seen, was = run.get(metric), last.get(metric)
+        # another wrong value is not the same symptom: a small day is small whatever happened to it
+        same = (last["status"] == "success" and seen == alert["observed"] and was is not None
+                and not low <= seen <= high and not low <= was <= high and abs(was - seen) <= 0.01 * abs(high + low) / 2)
+    return last["id"] if same else None
+
+
 def candidates(bundle, records):
     """Return (unranked candidates, ruled_out)."""
     errors = readable(records)
@@ -403,7 +427,8 @@ def candidates(bundle, records):
                       # log text can be forged, so only the run's own error raises confidence
                       "flags": {"error_names_object": any(r["source"] == "runs" and r["id"] in named for r in errors),
                                 "explains_error": strong, "one_word": len(shared) == 1,
-                                "cannot": cannot[0] if all(cannot) else None}})
+                                "cannot": cannot[0] if all(cannot) else None,
+                                "already_there": already_there(bundle, group)}})
 
     standalone = {}
     for r in errors:
@@ -482,6 +507,8 @@ def rank(found, coverage, end, replays):
             seen["agreement"] = "missing"
         c["confidence"] = confidence(c["flags"], seen, c["replay"])
         if c["flags"].get("cannot") and c["replay"] != "confirmed":  # a replay is evidence; a description is not
+            c["confidence"] = "insufficient"
+        if c["flags"].get("already_there"):  # a replay shows what undoing it would do, not that it started this
             c["confidence"] = "insufficient"
         if c["type"] == "playbook":
             # with lineage missing, a change on another component may sit upstream, where nothing can link it

@@ -29,8 +29,9 @@ nav { border-right: 1px solid var(--line); background: #fff; padding: 0.75rem 0.
       position: sticky; top: 0; align-self: start; max-height: 100vh; }
 nav h2 { display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; margin: 0 0.2rem 0.6rem; }
 .count { font-size: 0.75rem; padding: 0 0.5rem; border-radius: 999px; background: var(--soft); }
-nav .item { display: flex; flex-direction: column; width: 100%; text-align: left; margin-bottom: 0.3rem;
-            padding: 0.4rem 0.6rem; }
+nav .item { display: flex; flex-direction: column; width: 100%; text-align: left; margin-bottom: 0.1rem;
+            padding: 0.25rem 0.6rem; border-color: transparent; line-height: 1.3; }
+nav .item:hover { background: var(--soft); }
 nav .item.active { background: #dfe8f6; border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 nav small { font-size: 0.74rem; color: var(--muted); }
 
@@ -74,7 +75,8 @@ textarea { resize: vertical; }
 .summary.root_cause_found .verdict { color: var(--bad); }
 .summary.insufficient_evidence .verdict { color: var(--warn); }
 .summary.false_alarm .verdict { color: var(--ok); }
-.summary .what { font-size: 1rem; margin: 0.2rem 0 0.75rem; }
+.summary .cause { font-size: 1.2rem; font-weight: 600; margin: 0.35rem 0 0.2rem; max-width: 75ch; }
+.summary .what { font-size: 0.9rem; color: var(--muted); margin: 0.2rem 0 0.75rem; }
 .summary dl { display: flex; flex-wrap: wrap; margin: 0; border-top: 1px solid var(--line); }
 .summary dl div { flex: 1 1 8rem; padding: 0.55rem 1rem 0.65rem 0; }
 .summary dt { font-size: 0.78rem; color: var(--muted); }
@@ -82,7 +84,7 @@ textarea { resize: vertical; }
 .summary dd::first-letter { text-transform: uppercase; }
 .chip span { font-family: system-ui, sans-serif; color: var(--muted); }
 .chip code { overflow-wrap: anywhere; }
-.summary small { display: block; font-size: 0.72rem; color: var(--muted); }
+.summary small { display: block; font-size: 0.78rem; color: var(--muted); }
 .summary dl div:last-child { flex: 0 0 4rem; padding-right: 0; }
 .summary .gap { font-size: 0.85rem; color: var(--warn); margin: -0.4rem 0 0.75rem; }
 dd.waiting { color: var(--warn); }
@@ -126,10 +128,10 @@ iframe { width: 100%; height: 75vh; border: 1px solid var(--line); border-radius
   nav { display: flex; gap: 0.3rem; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line);
         position: static; }
   nav h2 { display: none; }
-  nav .item { width: auto; white-space: nowrap; margin: 0; }
+  nav .item { width: auto; white-space: nowrap; margin: 0; border-color: var(--line); }
 }
 
-.graph { margin-bottom: 0.75rem; }
+.graph { margin-bottom: 0.75rem; padding-top: 0.6rem; padding-bottom: 0.6rem; }
 .graph div { overflow-x: auto; }
 .graph svg { display: block; }
 .graph path { fill: none; stroke: var(--muted); stroke-width: 1.5; }

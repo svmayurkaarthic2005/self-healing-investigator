@@ -44,6 +44,15 @@ function Graph({ nodes, found, blind }) {
   const height = Math.max(...Object.values(at).map((p) => p.y)) + 52
   const line = (from, to) => narrow ? `M ${from.x + 10} ${from.y + 50} V ${to.y + 25} H ${to.x}`
     : `M ${from.x + 180} ${from.y + 25} L ${to.x} ${to.y + 25}`
+  // one box with no arrows says less than the sentence does
+  if (nodes.length === 1) {
+    return (
+      <p className="card graph">
+        <strong>What it affects:</strong> {blind ? 'lineage was not available, so what depends on '
+          : 'nothing depends on '}<code>{nodes[0].name}</code>{blind ? ' is unknown.' : ' downstream.'}
+      </p>
+    )
+  }
   return (
     <section className="card graph">
       <h2>What it affects</h2>
@@ -67,8 +76,7 @@ function Graph({ nodes, found, blind }) {
         </svg>
       </div>
       {/* without lineage an empty list means "not known", not "nothing" */}
-      {blind ? <p className="small">Lineage was not available, so what depends on it is unknown.</p>
-        : nodes.length === 1 && <p className="small">Nothing depends on it downstream.</p>}
+      {blind && <p className="small">Lineage was not available, so what depends on it is unknown.</p>}
     </section>
   )
 }
@@ -219,8 +227,9 @@ export default function App() {
               <p className="verdict">
                 <span aria-hidden="true">{ICON[report.verdict]} </span>{VERDICT[report.verdict]}
               </p>
+              {report.why && <p className="cause">{plain(report.why.claim)}</p>}
               <p className="what">
-                <code>{report.alert.component}</code>: {plain(report.alert.text)}
+                Alert on <code>{report.alert.component}</code>: {plain(report.alert.text)}
               </p>
               {report.unavailable.length > 0 && (
                 <p className="gap">Investigated without complete evidence. Missing: {report.unavailable.join(', ')}.</p>
@@ -244,8 +253,8 @@ export default function App() {
 
             <div className="columns">
               <section className="card">
-                <h2>{report.why ? 'Likely cause' : 'What the evidence shows'}</h2>
-                <p>{plain(report.why ? report.why.claim : report.summary)}</p>
+                <h2>{report.why ? 'Why this cause' : 'What the evidence shows'}</h2>
+                {!report.why && <p>{plain(report.summary)}</p>}
                 {report.explanation && <p>{plain(report.explanation)}</p>}
                 {report.why && report.summary_source === 'model' && (
                   <div className="model">
@@ -260,7 +269,8 @@ export default function App() {
                   <p>{plain(report.change)}</p>
                 </div>
                 {report.missing.length > 0 && (
-                  <details>
+                  // the gaps are the answer when no cause is, so they start open then
+                  <details key={report.name} open={report.verdict === 'insufficient_evidence'}>
                     <summary>Still unknown ({report.missing.length})</summary>
                     <ul>{report.missing.map((m) => <li key={m}>{plain(m)}</li>)}</ul>
                   </details>

@@ -33,7 +33,37 @@ def in_range(value, bounds):
     return value is not None and bounds[0] <= value <= bounds[1]
 
 
+def doubt(bundle, run):
+    """What else about this run is far from earlier ones, so that a normal alerted number does not settle it."""
+    if not run or run["status"] != "success":
+        return None
+    day = ts(run["time"]).date()
+    past = [r for r in runs_of(bundle, run["component"]) if r["status"] == "success" and ts(r["time"]).date() < day]
+    same_day = [r for r in past if ts(r["time"]).weekday() == day.weekday()]
+    past = same_day if len(same_day) >= 2 else past
+    if len(past) < 2:
+        return None
+    for column, count in sorted((run.get("nulls") or {}).items()):
+        usual = max((r.get("nulls") or {}).get(column, 0) for r in past)
+        if count > 2 * usual + 0.1 * (run.get("rows") or 0):
+            return f"why {column} is empty in {count} rows of {run['id']}, at most {usual} in earlier runs"
+    for key in ("rows", "total"):
+        values = [r[key] for r in past if r.get(key) is not None]
+        # ponytail: half the lowest to one and a half times the highest; a learned band if real history allows
+        if key != bundle["alert"]["metric"] and values and run.get(key) is not None and min(values) >= 0 \
+                and not in_range(run[key], (0.5 * min(values), 1.5 * max(values))):
+            return f"why {run['id']} has {key}={run[key]} when earlier runs had {min(values)} to {max(values)}"
+    return None
+
+
 def triage(bundle):
+    result = judge(bundle)
+    if result["false_alarm"]:
+        result["doubt"] = doubt(bundle, observed_run(bundle))
+    return result
+
+
+def judge(bundle):
     alert, run = bundle["alert"], observed_run(bundle)
     ids = [alert["id"]] + ([run["id"]] if run else [])
     if run and run["status"] == "failed":

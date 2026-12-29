@@ -228,7 +228,9 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
   states another confidence, or says there is no problem when the verdict is not a false alarm.
 - A model summary always starts with a verdict line written by code.
 - `basis` says what the answer rests on, by code: `tested` (a replay confirmed the cause), `records_only`,
-  `value_checked` (false alarm), `not_seen` (coverage incomplete), `located` (an error of no known kind: where, not why), `several_fit`, `not_linked` (coverage complete,
+  `value_checked` (false alarm), `doubtful` (the alerted number is normal but another number of the same run is not:
+  an empty-value count above twice the usual plus a tenth of the rows, or rows or total outside half the lowest to one
+  and a half times the highest of earlier successful runs), `not_seen` (coverage incomplete), `located` (an error of no known kind: where, not why), `several_fit`, `not_linked` (coverage complete,
   candidates but none supported) or `nothing_found`. It never changes the verdict or the confidence.
 - Among candidates with equal support, one that a replay refuted is listed last.
 - The scorer also counts a claim that names a number, component or event absent from every record it cites.

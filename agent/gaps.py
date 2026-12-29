@@ -18,8 +18,11 @@ QUERIES = {
 }
 
 
-def basis(verdict, winner, ranked, coverage):
+def basis(verdict, winner, ranked, coverage, doubt=None):
     """What the answer rests on: a cause that was tested or one that only the records support; or why there is none."""
+    if doubt:
+        return {"kind": "doubtful", "text": "The alerted number looks normal, but other numbers of the same run do "
+                                            "not, so this is not called a false alarm."}
     if verdict == "false_alarm":
         return {"kind": "value_checked", "text": "The value was compared with what is normal; no cause was looked for."}
     if verdict == "root_cause_found":

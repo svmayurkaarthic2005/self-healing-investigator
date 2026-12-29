@@ -494,6 +494,8 @@ How to read this honestly:
 - Only SQL can be undone and re-run. A configuration, permission, infrastructure or API cause is never tested.
 - A false alarm is recognised by the range or by earlier runs on the same weekday. Holidays, stale readings and late
   data are not.
+  A normal alerted number is not called a false alarm when the same run's rows, total or empty values are far from
+  earlier runs; the verdict is then insufficient evidence. The bounds are fixed, not learned.
 - An alert about bad values that leave rows and totals normal can be read as a false alarm, because the alert and
   run records carry only rows, totals and nulls.
 - The model's summary can state wrong details. The verdict, confidence and claims come from code.

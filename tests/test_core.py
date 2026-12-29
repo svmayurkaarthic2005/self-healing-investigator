@@ -1340,6 +1340,38 @@ def check_unknown_error_is_not_a_root_cause():
     assert causes.verdict([{**rival, "confidence": "high"}, unknown])[0] == "root_cause_found"
 
 
+def changed_copy(name, change_runs):
+    """An incident with its run records rewritten by change_runs(folder, runs), investigated."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / name
+        shutil.copytree(ROOT / "incidents" / name, folder)
+        runs = [json.loads(line) for line in (folder / "runs.jsonl").read_text(encoding="utf-8").splitlines()]
+        runs = sorted(change_runs(folder, runs), key=lambda r: r["time"])
+        (folder / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in runs), encoding="utf-8")
+        return investigate(folder)
+
+
+def check_false_alarm_is_challenged_by_the_other_numbers():
+    """A normal alerted number is not a false alarm when the same run's rows or nulls are far from normal."""
+    def nulls(folder, runs):
+        runs[-1]["nulls"] = {"country": runs[-1]["rows"]}
+        return runs
+
+    def lost_rows(folder, runs):
+        alert = json.loads((folder / "alert.json").read_text(encoding="utf-8"))
+        runs[-1].update(rows=2, total=30.0)
+        alert["observed"] = 30.0
+        alert["metric"] = "total"
+        (folder / "alert.json").write_text(json.dumps(alert), encoding="utf-8")
+        return runs
+    assert investigate(ROOT / "incidents" / "false_alarm")["verdict"] == "false_alarm"
+    for edit_runs, word in ((nulls, "country"), (lost_rows, "rows")):
+        got = changed_copy("false_alarm", edit_runs)
+        assert got["verdict"] == "insufficient_evidence", (word, got["verdict"])
+        assert got["basis"]["kind"] == "doubtful" and any(word in m for m in got["missing_evidence"]), (
+            word, got["basis"], got["missing_evidence"])
+
+
 def check_replay_when_the_day_before_was_a_small_day():
     """The earlier run shows that the replay is faithful; it need not fall in the range expected of the alerted day."""
     parts = {"parcels": ("table", []), "parcel_export": ("job", ["parcels"])}
@@ -2920,6 +2952,7 @@ if __name__ == "__main__":
                   check_downstream_claim_needs_complete_lineage,
                   check_claims_say_only_what_their_records_say, check_report_says_whether_the_cause_was_tested,
                   check_answer_does_not_depend_on_names, check_unknown_error_is_not_a_root_cause,
+                  check_false_alarm_is_challenged_by_the_other_numbers,
                   check_replay_when_the_day_before_was_a_small_day,
                   check_vague_failure_after_an_upstream_one_is_its_effect, check_change_on_what_a_job_reads_can_be_linked,
                   check_component_named_in_words_is_recognised,

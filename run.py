@@ -63,6 +63,9 @@ def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
     if check["false_alarm"]:
         verdict, level, winner = "false_alarm", "medium", None
         coverage_gaps = []
+        if check.get("doubt"):  # no cause is looked for; the reader is told what disagrees
+            verdict, level, coverage_gaps = "insufficient_evidence", "insufficient", [check["doubt"]]
+            replayed["reason"] = "no cause was looked for"
     else:
         result = causes.analyze(bundle, records, coverage)
         ranked, ruled_out, replayed, proofs = (result[k] for k in ("ranked", "ruled_out", "replayed", "proofs"))
@@ -156,7 +159,7 @@ def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
         "grouping": {"number": number + 1, "of": len(groups), "status": groups[number]["grouping"],
                      "alerts": [a["id"] for a in alerts], "reasons": groups[number]["reasons"]},
         "verdict": verdict,
-        "basis": basis(verdict, winner, ranked, coverage),
+        "basis": basis(verdict, winner, ranked, coverage, check.get("doubt")),
         "severity": impact,
         "failure_domain": domain,
         "timeline": events,

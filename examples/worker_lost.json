@@ -182,6 +182,7 @@
         "beside_one_word": true,
         "beside_limit": [],
         "beside_kind": [],
+        "beside_claim": [],
         "maybe_upstream": false,
         "direct_error": true
       },

@@ -180,6 +180,7 @@
           "chg-001"
         ],
         "beside_kind": [],
+        "beside_claim": [],
         "maybe_upstream": false,
         "direct_error": true
       },

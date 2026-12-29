@@ -277,6 +277,7 @@ def candidates(bundle, records):
             events.setdefault(change.get("event_id") or change["id"], []).append(change)
 
     found, ruled_out, explained, one_word_on = [], [], set(), set()
+    claimed = set()  # set aside on what the message says, with no files to show it
     for event, group in events.items():
         ids = [c["id"] for c in group]
         named = naming = [r["id"] for r in errors
@@ -293,6 +294,7 @@ def candidates(bundle, records):
             one_word_on.update(component for component, _ in linked)
         kind = next((k for _, (_, _, k) in linked if strong and k != "generic"), None)
         if all(reasons) and not naming:
+            claimed.update(c["id"] for c in group if "same_code" not in c)
             ruled_out.append({"id": event, "reason": reasons[0] + ", and no error record refers to its object",
                               "evidence": ids})
             continue
@@ -325,11 +327,16 @@ def candidates(bundle, records):
         # nor is a permission change before an access error cleared because the two share no word
         same_kind = [c["id"] for c in bundle["changes"] if c["id"] in unlinked and c["kind"] == KINDS.get(name)
                      and before_first_failure(bundle, c)]
+        # nor is one that only its message calls a comment or a reorder enough to say no change did this
+        aside = [c for c in bundle["changes"] if c["id"] in claimed and depends(bundle, component, c["component"])]
+        good, first = failure_window(bundle, component) if aside else (None, None)
+        beside_claim = [c["id"] for c in aside if good and first and good < ts(c["time"]) <= first]
         found.append({"id": f"{name}:{component}", "type": "playbook", "change_id": None, "component": component,
                       "failure_class": name, "description": f"{name} errors; {note}", "change_note": note,
                       "unlinked_changes": unlinked, "evidence": ids, "diff": None,
                       "flags": {"error_names_object": False, "beside_one_word": component in one_word_on,
                                 "beside_limit": sorted(beside), "beside_kind": sorted(same_kind),
+                                "beside_claim": sorted(beside_claim),
                                 "maybe_upstream": may_be_upstream(bundle, component),
                                 "direct_error": {"runs", "logs"} <= {r["source"] for r in errors if r["id"] in ids}}})
 
@@ -348,7 +355,7 @@ def rank(found, coverage, end, replays):
             # with lineage missing, a change on another component may sit upstream, where nothing can link it
             unseen = seen["lineage"] == "missing" and c["flags"].get("maybe_upstream")
             if seen["changes"] == "missing" or unseen or any(c["flags"].get(k) for k in ("beside_one_word", "beside_limit",
-                                                                               "beside_kind")):
+                                                                               "beside_kind", "beside_claim")):
                 c["confidence"] = "insufficient"  # an outside cause cannot be assumed
             if seen["changes"] != "complete" and "change_note" in c:
                 c["change_note"] = f"the change history is {seen['changes']}, so a change cannot be ruled out"

@@ -40,6 +40,8 @@ def gaps(coverage, ranked, why_no_replay=None):
     missing += [f"something that confirms or rules out {i}: it is a permission change to {c['component']} before this "
                 f"{c['failure_class']} error, and no wording links the two"
                 for c in ranked for i in c["flags"].get("beside_kind", [])]
+    missing += [f"something that confirms {i} changed no behaviour: only its message says so"
+                for c in ranked for i in c["flags"].get("beside_claim", [])]
     if len(ranked) > 1 and ranked[0]["confidence"] == ranked[1]["confidence"] != "insufficient":
         missing.append(f"something to separate {ranked[0]['id']} from {ranked[1]['id']}")
     return missing

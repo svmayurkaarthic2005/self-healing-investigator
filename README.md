@@ -12,6 +12,22 @@ problem "Self-Healing Platform".
 | Usage declaration | [USAGE.md](USAGE.md) |
 | Sample incidents | [incidents/](incidents/) |
 | Outputs | [examples/](examples/) (open `examples/index.html` after cloning) |
+| Source and setup | This repository; [Run everything](#run-everything) |
+| Demonstration | [For judges: five minutes](#for-judges-five-minutes) |
+
+## For judges: five minutes
+
+Run the setup below, start the [web page](#web-page-optional) and open `http://127.0.0.1:8765`.
+
+1. `cascade`, then **Investigate**: the verdict, the cause and what sits downstream. Each evidence button opens its
+   record. `Replay revert:evt-501` is the number with that change undone on sample data. The proposed change is marked
+   **not applied**.
+2. Type a name and a reason and **Approve**: the decision is written to a file and nothing is applied.
+3. `false_alarm`: no change is proposed.
+4. `null_spike`: insufficient evidence, with what to collect next under **Still unknown**.
+5. `cascade` again with **Leave out evidence: changes**: it says what it could not see instead of naming a cause.
+
+What the tool cannot do is listed under [Limits](#limits).
 
 ## Run everything
 

@@ -58,7 +58,8 @@ optional React page, served on `127.0.0.1` by `web.py`, only runs the `run.py` c
 - A change sharing exactly one word with the error is not blamed, and the report never says there is no change record.
 - An errors-only cause stays insufficient when the change history is missing; when lineage is missing and another
   component changed since the last good run; when a configuration change just before the failures names the limit
-  (timeout, resource errors); or when a `permission` change precedes an access error.
+  (timeout, resource errors); when a `permission` change precedes an access error; or when a change was set aside only
+  because its message calls it a comment or a reorder.
 - A false alarm is reported as medium. Severity and failure domain are also rules: see [SPEC.md](SPEC.md) section 16.
 
 **Replay** loads the CSVs into an in-memory DuckDB, then turns external access off and locks it. Old SQL must

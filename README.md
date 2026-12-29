@@ -73,7 +73,7 @@ plain text.
 It uses `openai/gpt-oss-20b` at low reasoning effort. `INVESTIGATOR_GROQ_MODEL` picks another model, for example
 `openai/gpt-oss-120b`, and `INVESTIGATOR_GROQ_EFFORT` sets `low`, `medium` or `high` (tried only with gpt-oss names in
 mind). The model still only words the summary and orders equal candidates, so this changes no verdict or confidence. We have checked the
-request with a stand-in, not against Groq itself, and the model scores above are from the local model.
+request with a stand-in in the tests and tried it once on `sql_bug` against Groq itself, and the model scores above are from the local model.
 
 ## Approve, reject or investigate
 
@@ -125,6 +125,11 @@ Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/` (searchable
 the report, and records approve, reject, investigate and further rounds. Every action is a `run.py` command, so the
 rules and the approval gate are the same as in the terminal. It listens on this machine only, and refuses requests
 that do not come from its own page. It does not check who you are.
+
+Tick the summary box before **Investigate** to have a model word the summary. The box names which one: the local model
+through Ollama, or Groq when the settings above select it. Unticked, a template writes it and no model is called. The
+model's paragraph appears under **In the model's words**; the verdict, confidence and replay numbers are the code's
+either way. The first local run can take a minute while the model loads.
 
 The page is a React app in [frontend/](frontend/). Its built files are committed, so Node is needed only to change it
 (`npm ci`, then `npm run build`, in `frontend/`). `npm test` there checks that the page never

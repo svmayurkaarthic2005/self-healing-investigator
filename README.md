@@ -151,6 +151,35 @@ measuring how it behaves when evidence is hidden.
 
 ## How it works
 
+### Workflow
+
+```mermaid
+flowchart TD
+    A["Incident folder<br/>alert, runs, changes, logs, lineage, SQL, sample data"] --> B["1. Load<br/>mask secrets and personal data"]
+    B --> C{"2. Triage<br/>is the value abnormal?"}
+    C -- "normal for that weekday" --> FA["Verdict: false_alarm"]
+    C -- "abnormal" --> D["3. Evidence<br/>upstream records in the time window, each with an id"]
+    D --> E["4. Causes<br/>propose candidates, rule out changes with no effect"]
+    E --> F["5. Replay<br/>re-run the SQL on sample data, undo one change at a time"]
+    F --> G["6. Confidence<br/>fixed code rules"]
+    G --> H["7. Gaps<br/>what was not seen, and what could change the answer"]
+    H -- "a cause is supported" --> RC["Verdict: root_cause_found"]
+    H -- "evidence is too weak" --> IE["Verdict: insufficient_evidence<br/>lists what to collect"]
+    FA --> S["8. Summary<br/>model or template, cannot change the verdict"]
+    RC --> S
+    IE --> S
+    S --> R["9. Report, approval package and trace"]
+    R --> P{"Human decision"}
+    P -- "approve<br/>(root_cause_found only)" --> Q["Decision saved<br/>nothing is applied"]
+    P -- "reject" --> Q
+    P -- "investigate<br/>(three rounds at most)" --> B
+    Q -. "a person makes the repair outside this tool" .-> V["Check a later export<br/>recovered, not_recovered or cannot_tell"]
+```
+
+The agent stops at the human decision, whatever its confidence. It never applies a fix.
+
+### Steps
+
 | Step | Module in `agent/` | What happens |
 |---|---|---|
 | 1. Load | `load.py`, `mask.py` | Reads the incident folder and masks recognised secrets and personal data |

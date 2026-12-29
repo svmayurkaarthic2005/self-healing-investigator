@@ -16,7 +16,8 @@ Edit [agent/playbooks.json](../agent/playbooks.json). No Python change is needed
 
 The row whose class is `default` is not a failure class. It holds the proposal wording and check queries, per
 kind of change, with `{slots}` filled from the evidence. Keep it: without it the run stops with a Python error. The
-class rows may all be removed; errors are then `generic`.
+class rows may all be removed; errors are then `generic`, and without a linked change
+give no root cause.
 
 Rows are tried in order and the first match wins, so put a narrow pattern above a broad one. An error that matches
 nothing is `generic`. In JSON a backslash is written twice: `\\b429\\b`.

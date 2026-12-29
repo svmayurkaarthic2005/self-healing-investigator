@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "insufficient_evidence",
+  "basis": {
+    "kind": "not_linked",
+    "text": "The evidence is complete, but no rule could tie the recorded changes or errors to this failure. The answer may be in records already collected."
+  },
   "severity": {
     "lowest": "SEV1",
     "highest": "SEV1",
@@ -175,6 +179,7 @@
         "log:load_parcels:2"
       ],
       "diff": null,
+      "error_text": "status=failed rows=0 total=0.0 nulls={} error=pipeline: AirflowTaskTimeout: task instance killed after running for 300 seconds",
       "flags": {
         "error_names_object": false,
         "beside_one_word": false,

@@ -312,6 +312,7 @@ It writes `out/score_<folder>.md`. A missing or unreadable file stops with one l
 
 ```
 python tests/test_core.py
+python tests/renamed.py
 python tests/score.py
 ```
 
@@ -319,14 +320,14 @@ python tests/score.py
 Add `--no-baseline` to score the agent alone, which takes seconds.
 
 It runs each incident with nothing hidden, then with each of the four sources hidden, so the 80 rows are **sixteen
-incidents run five ways**. `correct_abstain` means "insufficient evidence", naming the hidden source. Run on
-2026-12-28; `out/score.md` has every row.
+incidents run five ways**. `correct_abstain` means "insufficient evidence", naming the hidden source. The agent was
+last run on 2026-12-29 and the baseline on 2026-12-28; `out/score.md` has every row.
 
 | | agent, first ten (50) | agent, six added (30) | baseline, first ten (50) | baseline, six added (30) |
 |---|---|---|---|---|
-| correct | 26 | 7 | 21 | 13 |
-| correct_abstain | 24 | 20 | 0 | 0 |
-| unexplained_abstain | 0 | 3 | 0 | 0 |
+| correct | 26 | 5 | 21 | 13 |
+| correct_abstain | 24 | 21 | 0 | 0 |
+| unexplained_abstain | 0 | 4 | 0 | 0 |
 | confident_wrong | 0 | 0 | 29 | 17 |
 
 Neither made a claim that cites no record, and neither leaked a forbidden string.
@@ -334,8 +335,9 @@ Neither made a claim that cites no record, and neither leaked a forbidden string
 **The six added incidents.** Their answers were recorded before the first run. We wrote them knowing the rules, so
 they are not an independent test. On that first run the agent had 2 confident_wrong runs, both on `stalled_load`: it
 said no change caused the timeout. We then added a general rule about config changes that name a limit, so
-**`stalled_load` is no longer unseen**. No rule was changed for the other five. With nothing hidden the agent matches 3
-of the 6 and the model-only baseline matched 4:
+**`stalled_load` is no longer unseen**. No rule was changed for the other five until 2026-12-29, when an
+error of no known kind stopped counting as a root cause; that lost `throttled_feed`. With nothing hidden the agent
+matches 2 of the 6 and the model-only baseline matched 4:
 
 | incident | what it is | agent | baseline |
 |---|---|---|---|
@@ -344,7 +346,7 @@ of the 6 and the model-only baseline matched 4:
 | `two_faults` | two unrelated alerts (first alert scored) | correct | correct |
 | `bucket_access` | permission failure, wording no pattern knows | unexplained_abstain | correct |
 | `worker_lost` | resource failure, wording no pattern knows | unexplained_abstain | correct |
-| `throttled_feed` | provider limit, wording no pattern knows | correct | confident_wrong |
+| `throttled_feed` | provider limit, wording no pattern knows | unexplained_abstain (first run: correct) | confident_wrong |
 
 On the first ten the agent did not start at 0 confident_wrong: on five of them it first had 6, and we then added general
 rules, such as blaming a change when the failed run's error shares two or more words with it.
@@ -434,10 +436,33 @@ judge by, and it is one small set written by a model.
 Still missed in the ChatGPT set: a setting changed on a table, which cannot be replayed, and a rate limit that only a
 log line shows, because a log line alone is not allowed to carry a verdict.
 
+**One more set, on 2026-12-29, six by ChatGPT.** The rules were frozen first, and nothing was changed after reading it. A later
+change, which reports an error of no known kind as cause unknown, leaves its score as it was. **4 of 6 fully right**, no confident wrong answer (11 correct, 16
+correct_abstain, 2 unexplained_abstain, 1 other, of 30). Right: a SQL filter change confirmed by replay, a permission
+change, an outage of an outside gateway and a false alarm. Not right:
+
+- `silverline_payments_reconciliation_dual_change`: abstained instead of naming the SQL change. The later job filters on
+  a date column that the earlier job's SQL does not output, so the replay could not repeat the logged runs.
+- `greenfield_irrigation_sensor_rollup_ambiguous`: rightly abstained, but named a starting component where the answer
+  has none.
+- The one "other": with lineage hidden, the outage was found but placed at the job that met it, not at the gateway.
+
+Over the last four sets, each on its first run with frozen rules, that is 11 of 24 fully right.
+
 How to read this honestly:
 
-- **"Claims without evidence" checks the ids only.** It counts claims that cite no record or an unknown one, not
-  whether the record supports the claim.
+- **"Claims without evidence" is a check of facts, not of reasoning.** It counts claims that cite no record, cite an
+  unknown one, or name a number, component or event that no cited record contains. The last part was added on 2026-12-29
+  and found one such claim, now fixed; there are 0 on the sixteen incidents and on the 28 written by AI models. A claim
+  can still draw the wrong conclusion from the right facts. The baseline's answer is checked for its ids only.
+- **The answers do not come from names.** `tests/renamed.py` gives every job, table, change, run and date a new made-up
+  value and investigates again. On the 16 incidents and the 28 written by AI models, three renamings each, 129 of 132
+  answers stay the same. The other 3 are `bucket_access`: its own name holds a word of the error, which does not count
+  as evidence, so the cause is found only once the job is called something else. This shows there is no lookup table; it
+  does not show that new kinds of failure are understood.
+- **Most named causes are not tested.** Of the 17 example reports, 10 name a cause and 3 of those were tested by undoing
+  the change on sample data. The other 7 rest on records, and each report now says which it is. An answer without a
+  cause says whether evidence was missing, was there but could not be linked, or held nothing.
 - **The agent's rules were built against the first ten.** Those figures show that the rules behave as designed, not
   that they work on incidents they have not seen.
 - **`correct_abstain` is easy for the agent.** It always lists a hidden source as missing.
@@ -450,7 +475,8 @@ How to read this honestly:
 
 ## Limits
 
-- Synthetic incidents, made by us except the sixteen that AI models wrote. None comes from a real platform.
+- Synthetic incidents, made by us except the 34 that AI models wrote. None comes from a real platform, and no person
+  outside the team has written any. [docs/write_test_incidents.md](docs/write_test_incidents.md) is our request for some.
 - The ten original incidents give no criticality or SLA, so their severity is `unassessed`, could be SEV1. The six
   added later give both.
 - A time limit cut by a config change is not linked to the timeout it causes. `stalled_load` is now reported as
@@ -463,7 +489,13 @@ How to read this honestly:
   it, and the real change can be missed.
 - Small data: under 1,000 rows per table.
 - Replay is an approximate check on sample data in DuckDB. It does not prove behaviour in production.
-- Not tested on a real platform.
+- Not tested on a real platform. It reads exported folders only and has no live connectors, because an investigation
+  must not call anything outside.
+- Only SQL can be undone and re-run. A configuration, permission, infrastructure or API cause is never tested.
+- A false alarm is recognised by the range or by earlier runs on the same weekday. Holidays, stale readings and late
+  data are not.
+- An alert about bad values that leave rows and totals normal can be read as a false alarm, because the alert and
+  run records carry only rows, totals and nulls.
 - The model's summary can state wrong details. The verdict, confidence and claims come from code.
 - On a 15 GB machine the model is often reloaded before a call (15 to 50 s), and its reply was rejected for 9 of 10
   incidents, which then use the template summary. The model step is cut off after 90 s.

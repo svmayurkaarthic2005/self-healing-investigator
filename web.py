@@ -77,6 +77,7 @@ def first_screen(package):
         "summary": package["summary"],
         "summary_source": package["summary_source"],
         "missing": package["missing_evidence"],
+        "basis": package.get("basis", {}).get("text"),  # absent in a report written before there was one
         "anchors": {r["id"]: f"ev{n}" for n, r in enumerate(package["evidence_records"])},  # as in report.render
         "kinds": {r["id"]: r["source"] for r in package["evidence_records"]},
     }

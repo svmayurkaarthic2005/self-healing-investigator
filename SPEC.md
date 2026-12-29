@@ -27,7 +27,7 @@ It packages this for an engineer to approve or reject. **It never applies a fix.
 8. Data quality
 9. Application code
 
-A generic fallback covers anything else.
+A generic fallback covers anything else; without a linked change it never gives a root cause.
 
 ## 3. Hard rules
 
@@ -227,6 +227,11 @@ Both use the rules of section 11; there is no second rule set. Neither runs for 
 - The template is used if the summary has a number or name that is not in the facts, is over 80 words,
   states another confidence, or says there is no problem when the verdict is not a false alarm.
 - A model summary always starts with a verdict line written by code.
+- `basis` says what the answer rests on, by code: `tested` (a replay confirmed the cause), `records_only`,
+  `value_checked` (false alarm), `not_seen` (coverage incomplete), `located` (an error of no known kind: where, not why), `several_fit`, `not_linked` (coverage complete,
+  candidates but none supported) or `nothing_found`. It never changes the verdict or the confidence.
+- Among candidates with equal support, one that a replay refuted is listed last.
+- The scorer also counts a claim that names a number, component or event absent from every record it cites.
 - `out/<incident>.html` is self-contained; `traces/<incident>.jsonl` has one masked line per step.
 
 ## 15. Baseline and score

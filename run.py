@@ -9,7 +9,7 @@ from time import perf_counter
 
 from agent import causes, evidence, model, report, severity
 from agent.decision import ROOT, ROUNDS, changed_inputs, decide, escalation, loop_entry, read_report, sent_back
-from agent.gaps import cap, could_not_see, gaps, would_change
+from agent.gaps import basis, cap, could_not_see, gaps, would_change
 from agent.group import group, impact as downstream_impact, timeline
 from agent.load import CALLS, BundleError, load
 from agent.mask import mask
@@ -104,7 +104,8 @@ def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
     impact = severity.severity(bundle, first)
     domain = severity.failure_domain(bundle, winner, records)
     # lineage entries that severity or the downstream list cite; a record already listed is not listed again
-    cited = dict.fromkeys(impact["evidence_ids"] + [i for entry in below for i in entry["evidence"]])
+    cited = dict.fromkeys(impact["evidence_ids"] + [i for entry in below for i in entry["evidence"]]
+                          + [f"lineage:{r['component']}" for r in compared])  # shows which job writes the table
     have_ids = {r["id"] for r in records}
     records += [r for r in severity.lineage_records(bundle, list(cited)) + seen if r["id"] not in have_ids]
     flagged, hits = causes.screen(bundle)
@@ -135,7 +136,8 @@ def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
         report.claim("downstream impact", entry["evidence"], known)
     for r in compared:
         chain.append(report.claim(f"The data changed there between the last good day and the failing day: {r['text']}. "
-                                  f"Written by {writers[r['component']]}.", [r["id"]], known))
+                                  f"Written by {writers[r['component']]}.",
+                                  [r["id"], f"lineage:{r['component']}"], known))
     if len(origins) == 1:
         writer = writers[origins[0]["component"]]
         sources = ", ".join(bundle["components"].get(writer, {}).get("depends_on", [])) or "its source"
@@ -154,6 +156,7 @@ def investigate(folder, hidden=None, use_model=False, trace=None, number=0):
         "grouping": {"number": number + 1, "of": len(groups), "status": groups[number]["grouping"],
                      "alerts": [a["id"] for a in alerts], "reasons": groups[number]["reasons"]},
         "verdict": verdict,
+        "basis": basis(verdict, winner, ranked, coverage),
         "severity": impact,
         "failure_domain": domain,
         "timeline": events,

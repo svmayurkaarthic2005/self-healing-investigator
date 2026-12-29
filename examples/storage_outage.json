@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "root_cause_found",
+  "basis": {
+    "kind": "records_only",
+    "text": "Not tested: the records support this cause, but the failure was not reproduced and nothing was undone to see it go away."
+  },
   "severity": {
     "lowest": "SEV3",
     "highest": "SEV3",
@@ -134,6 +138,7 @@
         "log:export_invoices:2"
       ],
       "diff": null,
+      "error_text": "status=failed rows=0 total=0.0 nulls={} error=service: 503 Service Unavailable: backend error from object storage, please retry",
       "flags": {
         "error_names_object": false,
         "beside_one_word": false,

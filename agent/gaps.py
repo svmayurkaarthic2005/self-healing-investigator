@@ -18,6 +18,30 @@ QUERIES = {
 }
 
 
+def basis(verdict, winner, ranked, coverage):
+    """What the answer rests on: a cause that was tested or one that only the records support; or why there is none."""
+    if verdict == "false_alarm":
+        return {"kind": "value_checked", "text": "The value was compared with what is normal; no cause was looked for."}
+    if verdict == "root_cause_found":
+        if winner["replay"] == "confirmed":
+            return {"kind": "tested", "text": "Tested on sample data: with this change undone, the number returns to "
+                                              "its expected range. That is not proof for production."}
+        return {"kind": "records_only", "text": "Not tested: the records support this cause, but the failure was not "
+                                                "reproduced and nothing was undone to see it go away."}
+    if any(status != "complete" for sources in coverage.values() for status in sources.values()):
+        return {"kind": "not_seen", "text": "Some evidence could not be seen, so no cause can be named."}
+    unknown = next((c for c in ranked if c.get("unknown_kind")), None)
+    if unknown:
+        return {"kind": "located", "text": f"It failed at {unknown['component']}, but the error there is of no known "
+                                           "kind. Where it failed is known; why is not."}
+    if any(c["confidence"] != "insufficient" for c in ranked):
+        return {"kind": "several_fit", "text": "More than one cause fits the evidence equally well."}
+    if ranked:
+        return {"kind": "not_linked", "text": "The evidence is complete, but no rule could tie the recorded changes or "
+                                              "errors to this failure. The answer may be in records already collected."}
+    return {"kind": "nothing_found", "text": "The evidence is complete, but holds no change or known error upstream."}
+
+
 def gaps(coverage, ranked, why_no_replay=None):
     missing = [f"{source} for {component}: coverage is {status}"
                for component, sources in coverage.items() for source, status in sorted(sources.items())
@@ -26,10 +50,12 @@ def gaps(coverage, ranked, why_no_replay=None):
         missing.append("no admissible change record or known error pattern upstream of the alert")
     else:
         top = ranked[0]
-        if not top["flags"]["error_names_object"]:
+        if top.get("unknown_kind"):
+            missing.append(f"why {top['component']} failed: its error is of no known kind: \"{top['error_text'].split(' error=', 1)[-1][:200]}\"")
+        elif not top["flags"]["error_names_object"]:
             missing.append(f"no run error names what {top['id']} changed"
                            + ("; the link rests on shared words" if top["flags"].get("explains_error") else ""))
-        if top["replay"] == "not_run":
+        if top["replay"] == "not_run" and not top.get("unknown_kind"):
             missing.append(f"replay of {top['id']} was not run: {why_no_replay or 'no SQL to revert'}")
     missing += [f"something that confirms or rules out {c['change_id']}: it shares only one word "
                 f"({c['shared_words'][0]}) with the failed run's error"

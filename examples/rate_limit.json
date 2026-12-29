@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "root_cause_found",
+  "basis": {
+    "kind": "records_only",
+    "text": "Not tested: the records support this cause, but the failure was not reproduced and nothing was undone to see it go away."
+  },
   "severity": {
     "lowest": "unassessed",
     "highest": "SEV1",
@@ -159,6 +163,7 @@
         "log:fetch_orders:2"
       ],
       "diff": null,
+      "error_text": "status=failed rows=0 total=0.0 nulls={} error=rate_limit: 429 Too Many Requests from partner_api; retry after 3600 seconds",
       "flags": {
         "error_names_object": false,
         "beside_one_word": false,

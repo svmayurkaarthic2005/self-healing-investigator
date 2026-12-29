@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "insufficient_evidence",
+  "basis": {
+    "kind": "not_linked",
+    "text": "The evidence is complete, but no rule could tie the recorded changes or errors to this failure. The answer may be in records already collected."
+  },
   "severity": {
     "lowest": "SEV3",
     "highest": "SEV3",
@@ -179,6 +183,7 @@
         "log:archive_uploads:2"
       ],
       "diff": null,
+      "error_text": "status=failed rows=0 total=0.0 nulls={} error=other: the caller lacks access to bucket parcel-archive",
       "flags": {
         "error_names_object": false,
         "beside_one_word": true,
@@ -206,7 +211,7 @@
       "records_removed": [
         "chg-001"
       ],
-      "new_confidence": "medium",
+      "new_confidence": "insufficient",
       "new_top_candidate": "generic:archive_uploads"
     }
   ],

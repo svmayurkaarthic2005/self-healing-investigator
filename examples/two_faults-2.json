@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "root_cause_found",
+  "basis": {
+    "kind": "records_only",
+    "text": "Not tested: the records support this cause, but the failure was not reproduced and nothing was undone to see it go away."
+  },
   "severity": {
     "lowest": "SEV4",
     "highest": "SEV4",

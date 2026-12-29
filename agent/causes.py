@@ -353,6 +353,12 @@ def cannot_cause(change, error):
     return None
 
 
+def order(candidate):
+    """Best supported first; at equal support, a failure of unknown kind leads and one a replay refuted comes last."""
+    return (-RANK[candidate["confidence"]], candidate["replay"] == "refuted", not candidate.get("unknown_kind"),
+            candidate["id"])
+
+
 def candidates(bundle, records):
     """Return (unranked candidates, ruled_out)."""
     errors = readable(records)
@@ -457,6 +463,7 @@ def candidates(bundle, records):
         found.append({"id": f"{name}:{component}", "type": "playbook", "change_id": None, "component": component,
                       "failure_class": name, "description": f"{name} errors; {note}", "change_note": note,
                       "unlinked_changes": unlinked, "evidence": ids, "diff": None,
+                      "error_text": max((r for r in errors if r["id"] in ids), key=lambda r: r["source"] == "runs")["text"],
                       "flags": {"error_names_object": False, "beside_one_word": any(w in one_word_on for w in seen_on),
                                 "beside_limit": sorted(beside), "beside_kind": sorted(same_kind),
                                 "beside_claim": sorted(beside_claim),
@@ -488,7 +495,9 @@ def rank(found, coverage, end, replays):
             elif unseen and "change_note" in c:
                 c["change_note"] = "lineage is missing, so an upstream change cannot be ruled out"
                 c["description"] = f"{c['failure_class']} errors; {c['change_note']}"
-    return sorted(found, key=lambda c: (-RANK[c["confidence"]], c["id"]))
+        if c.get("failure_class") == "generic" and c["type"] == "playbook" and c["confidence"] != "insufficient":
+            c["confidence"], c["unknown_kind"] = "insufficient", True  # it says where it failed, not why
+    return sorted(found, key=order)
 
 
 def verdict(ranked):
@@ -497,6 +506,8 @@ def verdict(ranked):
         return "insufficient_evidence", "insufficient", None
     if len(ranked) > 1 and ranked[1]["confidence"] == ranked[0]["confidence"]:
         return "insufficient_evidence", "insufficient", None
+    if ranked[0]["confidence"] == "medium" and any(c.get("unknown_kind") for c in ranked):
+        return "insufficient_evidence", "insufficient", None  # that failure may have another reason
     return "root_cause_found", ranked[0]["confidence"], ranked[0]
 
 

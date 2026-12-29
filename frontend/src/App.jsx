@@ -299,6 +299,7 @@ export default function App() {
             <div className="columns">
               <section className="card">
                 <h2>{report.why ? 'Why this cause' : 'What the evidence shows'}</h2>
+                {report.basis && <p><strong>{report.basis}</strong></p>}
                 {!report.why && <p>{plain(report.summary)}</p>}
                 {report.explanation && <p>{plain(report.explanation)}</p>}
                 {report.why && report.summary_source === 'model' && (

@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "false_alarm",
+  "basis": {
+    "kind": "value_checked",
+    "text": "The value was compared with what is normal; no cause was looked for."
+  },
   "severity": {
     "lowest": "unassessed",
     "highest": "SEV1",

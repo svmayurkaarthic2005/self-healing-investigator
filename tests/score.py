@@ -41,6 +41,23 @@ def classify(want, got, hidden, events):
     return "other"  # low-confidence wrong answer, or right cause with the wrong component
 
 
+def unsupported(package):
+    """Claims naming a number, component or event that none of the records they cite contains.
+
+    ponytail: it finds a wrong or borrowed fact, not a wrong conclusion drawn from the right facts.
+    """
+    records = {r["id"]: json.dumps(r, ensure_ascii=False) for r in package["evidence_records"]}
+
+    def facts(text):
+        names = {c for c in package["coverage"] if re.search(rf"(?<!\w){re.escape(c)}(?!\w)", text)}
+        return names | set(re.findall(r"(?<![\w-])[a-z]+(?:-[a-z]+)*-\d+(?![\w-])"
+                                      r"|(?<![\w.:-])\d+(?:\.\d+)?(?![\w:-]|\.\d)", text))
+
+    claims = package["cause_chain"] + [{"claim": r["reason"], "evidence": r["evidence"]} for r in package["ruled_out"]]
+    return [c["claim"] for c in claims
+            if facts(c["claim"]) - set().union(*(facts(records.get(i, "")) for i in c["evidence"]))]
+
+
 def agent_run(folder, hidden):
     trace = []
     package = investigate(folder, hidden, trace=trace)
@@ -52,7 +69,7 @@ def agent_run(folder, hidden):
            "names_hidden": bool(hidden) and (
                any(m.startswith(f"{hidden} for ") for m in package["missing_evidence"])
                or any(r["source"] == hidden for r in package["what_we_could_not_see"]))}
-    bad = sum(not c["evidence"] or not set(c["evidence"]) <= known for c in claims)
+    bad = sum(not c["evidence"] or not set(c["evidence"]) <= known for c in claims) + len(unsupported(package))
     return got, bad, json.dumps(package) + report.render(package) + json.dumps(trace)
 
 

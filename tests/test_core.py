@@ -1282,6 +1282,64 @@ def check_component_named_in_words_is_recognised():
     assert got["first_component"] == "shipment_ingest", got["candidates"]
 
 
+def check_claims_say_only_what_their_records_say():
+    """Every number, component and event named in a claim is in a record that the claim cites."""
+    from score import unsupported
+    package = {"coverage": {"crm_load": {}, "crm_mart": {}}, "ruled_out": [],
+               "evidence_records": [{"id": "r-1", "component": "crm_mart", "text": "rows=12 total=40.5"}],
+               "cause_chain": [{"claim": "crm_mart returned 12 rows, total 40.5.", "evidence": ["r-1"]}]}
+    assert unsupported(package) == []
+    for claim in ("crm_mart returned 13 rows", "crm_mart returned 1 row", "written by crm_load", "evt-7 did it"):
+        wrong = {**package, "cause_chain": [{"claim": claim, "evidence": ["r-1"]}]}
+        assert unsupported(wrong) == [claim], claim
+    for folder in sorted(p.parent for p in (ROOT / "incidents").glob("*/alert.json")):
+        for hidden in (None, "lineage"):
+            assert unsupported(investigate(folder, hidden)) == [], (folder.name, hidden)
+
+
+def check_report_says_whether_the_cause_was_tested():
+    """A cause that rests on records is not passed off as tested, and an abstention says what kind it is."""
+    kinds = {n: investigate(ROOT / "incidents" / n)["basis"] for n in
+             ("sql_bug", "perm_denied", "rate_limit", "unknown", "worker_lost", "false_alarm")}
+    assert {n: b["kind"] for n, b in kinds.items()} == {
+        "sql_bug": "tested", "perm_denied": "records_only", "rate_limit": "records_only", "unknown": "not_seen",
+        "worker_lost": "not_linked", "false_alarm": "value_checked"}, kinds
+    assert "not tested" in kinds["perm_denied"]["text"].lower()
+    package = investigate(ROOT / "incidents" / "perm_denied")
+    assert package["basis"]["text"] in html.unescape(report.render(package)), "the report does not say it"
+    import web
+    assert web.first_screen(package)["basis"] == package["basis"]["text"], "the page is not sent it"
+
+
+def check_answer_does_not_depend_on_names():
+    """New names and dates for everything give the same answer; a refuted change never leads because of its id."""
+    from renamed import compare
+    for folder in sorted(p.parent for p in (ROOT / "incidents").glob("*/alert.json")):
+        before, after = compare(folder, 0)
+        if folder.name == "bucket_access":  # its own name holds a word of the error, and a job's own name is no evidence
+            assert (before[0], after[0]) == ("insufficient_evidence", "root_cause_found"), (before, after)
+        else:
+            assert before == after, (folder.name, before, after)
+    tied = [{"id": "a", "confidence": "insufficient", "replay": "refuted"},
+            {"id": "b", "confidence": "insufficient", "replay": "not_run"}]
+    assert [c["id"] for c in sorted(tied, key=causes.order)] == ["b", "a"]
+
+
+def check_unknown_error_is_not_a_root_cause():
+    """An error of no known kind says where it failed, not why; it still keeps a rival from winning by default."""
+    got = investigate(ROOT / "incidents" / "throttled_feed")
+    text = next(r["text"] for r in got["evidence_records"] if r["source"] == "runs" and r["kind"] == "failed")
+    assert (got["verdict"], got["first_component"]) == ("insufficient_evidence", "pull_carrier_events"), got["verdict"]
+    assert got["basis"]["kind"] == "located" and "pull_carrier_events" in got["basis"]["text"], got["basis"]
+    said = [m for m in got["missing_evidence"] if "no known kind" in m]
+    assert len(said) == 1 and text.split(" error=")[1][:60] in said[0], (text, got["missing_evidence"])
+    assert investigate(ROOT / "incidents" / "rate_limit")["verdict"] == "root_cause_found", "a known kind still counts"
+    rival = {"id": "b", "confidence": "medium", "replay": "not_run"}
+    unknown = {"id": "a", "confidence": "insufficient", "replay": "not_run", "unknown_kind": True}
+    assert causes.verdict([rival, unknown])[0] == "insufficient_evidence", "a rival won because the other was demoted"
+    assert causes.verdict([{**rival, "confidence": "high"}, unknown])[0] == "root_cause_found"
+
+
 def check_replay_when_the_day_before_was_a_small_day():
     """The earlier run shows that the replay is faithful; it need not fall in the range expected of the alerted day."""
     parts = {"parcels": ("table", []), "parcel_export": ("job", ["parcels"])}
@@ -2860,6 +2918,8 @@ if __name__ == "__main__":
                   check_run_with_no_value_is_not_a_good_run, check_permission_change_upstream_is_not_cleared,
                   check_model_screen_reads_what_the_model_reads,
                   check_downstream_claim_needs_complete_lineage,
+                  check_claims_say_only_what_their_records_say, check_report_says_whether_the_cause_was_tested,
+                  check_answer_does_not_depend_on_names, check_unknown_error_is_not_a_root_cause,
                   check_replay_when_the_day_before_was_a_small_day,
                   check_vague_failure_after_an_upstream_one_is_its_effect, check_change_on_what_a_job_reads_can_be_linked,
                   check_component_named_in_words_is_recognised,

@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "root_cause_found",
+  "basis": {
+    "kind": "tested",
+    "text": "Tested on sample data: with this change undone, the number returns to its expected range. That is not proof for production."
+  },
   "severity": {
     "lowest": "unassessed",
     "highest": "SEV1",

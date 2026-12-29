@@ -268,7 +268,7 @@ def render(p, decided=None):
     first = [("What broke", f"{_e(chain[0]['claim'])} [{cite(chain[0]['evidence'])}]"),
              ("Why", why),
              ("What to change", f"<b>NOT APPLIED.</b> {_e(change['description'])}"),
-             ("Confidence", f"<b>{_e(p['confidence'])}</b> ({_e(p['verdict'])})"),
+             ("Confidence", f"<b>{_e(p['confidence'])}</b> ({_e(p['verdict'])})<br>{_e(p.get('basis', {}).get('text', ''))}"),
              ("Status", f'<b>{STATUS[word]}</b>, <a href="#decision">decision</a>')]
     screen = "<table>" + "".join(f"<tr><th>{label}</th><td>{value}</td></tr>" for label, value in first) + "</table>"
     sections = [

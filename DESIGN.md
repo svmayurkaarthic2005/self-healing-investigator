@@ -70,7 +70,8 @@ the output differs from the failing one.
 ## 5. Failure classes
 
 A class is one row in `agent/playbooks.json`; no Python change is needed. **Generic fallback:** errors matching no row
-are classed `generic`, under the same rules; with no change to blame, the proposal only waits or escalates.
+are classed `generic`. With no change to blame, that says where it failed but not why, so the verdict is insufficient
+evidence and the report quotes the error.
 
 ```json
 {"class": "expired_certificate", "standalone": true, "pattern": "certificate (has )?expired",
@@ -142,7 +143,8 @@ and 4 of 6 (the last by Gemini; 0 of 90 runs confidently wrong). No person outsi
 
 **Replay does not prove a revert is safe.** It runs small sample data in DuckDB, not production. Only the alerted
 number has to return to range; lost rows or new nulls are shown to the reviewer but do not change the verdict. Only
-SQL is replayed: configuration, permission, infrastructure and code fixes are never tried. It runs the masked SQL, so
+SQL is replayed: configuration, permission, infrastructure and code fixes are never tried, and the report then says
+"Not tested". It runs the masked SQL, so
 a query depending on a masked value is usually rejected, and a timed-out revert is not run.
 
 **Personal data in sample rows** is hidden by column name and by shape. All text is hidden, as are birth and

@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "insufficient_evidence",
+  "basis": {
+    "kind": "not_seen",
+    "text": "Some evidence could not be seen, so no cause can be named."
+  },
   "severity": {
     "lowest": "unassessed",
     "highest": "SEV1",

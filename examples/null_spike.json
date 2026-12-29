@@ -10,6 +10,10 @@
     "reasons": []
   },
   "verdict": "insufficient_evidence",
+  "basis": {
+    "kind": "nothing_found",
+    "text": "The evidence is complete, but holds no change or known error upstream."
+  },
   "severity": {
     "lowest": "unassessed",
     "highest": "SEV1",
@@ -166,7 +170,8 @@
     {
       "claim": "The data changed there between the last good day and the failing day: crm_contacts on 2026-12-23 against 2026-12-22: country is empty in 82.9% of 310 rows, against 4.6% of 305. Written by crm_load.",
       "evidence": [
-        "compare:crm_contacts"
+        "compare:crm_contacts",
+        "lineage:crm_contacts"
       ]
     }
   ],

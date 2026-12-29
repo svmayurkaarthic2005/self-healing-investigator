@@ -281,6 +281,7 @@ def main():
     p.add_argument("--hide", choices=["logs", "runs", "changes", "lineage"], help="withhold one evidence source")
     p.add_argument("--checks", choices=["on", "off"], default="on", help="off: baseline, the model decides without the rules (default: on)")
     args = p.parse_args()
+    model.load_env()
     if args.decide:
         if args.incident or not (args.by or "").strip() or not (args.reason or "").strip():
             p.error("--decide takes no incident folder and needs a non-empty --by and --reason")

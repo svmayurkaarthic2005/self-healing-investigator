@@ -18,6 +18,7 @@ from pathlib import Path
 
 import duckdb
 
+__import__("os").environ.setdefault("INVESTIGATOR_MODEL", "")  # a developer's .env must not send tests to Groq
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -3056,8 +3057,34 @@ def check_groq():
         os.environ.update(saved)
 
 
+def check_env_file():
+    """.env gives the app its Groq settings; it cannot set anything else, override the shell or reach git."""
+    import os
+    from agent import model
+    saved = dict(os.environ)
+    try:
+        for name in model.ENV_NAMES:
+            os.environ.pop(name, None)
+        os.environ["INVESTIGATOR_GROQ_EFFORT"] = "medium"
+        os.environ.pop("PYTHONPATH_PLANTED", None)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            model.load_env(path)  # no file is fine
+            path.write_text('# note\nINVESTIGATOR_MODEL=groq\nGROQ_API_KEY = "test-key-not-real"\n'
+                            "INVESTIGATOR_GROQ_EFFORT=high\nINVESTIGATOR_GROQ_MODEL=\nPYTHONPATH_PLANTED=1\n",
+                            encoding="utf-8-sig")  # Notepad writes a byte order mark
+            model.load_env(path)
+        assert model.groq() and os.environ["GROQ_API_KEY"] == "test-key-not-real"
+        assert os.environ["INVESTIGATOR_GROQ_EFFORT"] == "medium", "the file overrode the shell"
+        assert "INVESTIGATOR_GROQ_MODEL" not in os.environ and "PYTHONPATH_PLANTED" not in os.environ
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    assert ".env" in (ROOT / ".gitignore").read_text(encoding="utf-8").split(), ".env could be committed"
+
+
 if __name__ == "__main__":
-    for check in (check_groq, check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
+    for check in (check_groq, check_env_file, check_web, check_forged_change_fields, check_granted_account, check_retry_out_of_range, check_sample_row_identity, check_long_numbers_by_column, check_printed_commands,
                   check_run_all, check_trace_lists, check_downstream_agrees, check_jump_wording, check_column_label,
                   check_severity_from_cause, check_limit_beside_config,                  check_first_screen, check_planted_instructions, check_model_gets_data_as_data, check_no_leaks, check_measured_impact, check_impact_of_odd_outputs, check_retry_time_forms, check_proposal_queries_are_safe, check_proposals, check_trace_figures, check_gate, check_two_shared_words, check_permission_change_is_not_cleared_by_wording, check_hidden_lineage_does_not_clear_a_change_elsewhere,
                   check_a_message_alone_does_not_clear_a_change, check_verify_repair, check_replay_numbers_are_on_the_first_screen, check_risk_level,

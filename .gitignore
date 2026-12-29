@@ -4,3 +4,4 @@ __pycache__/
 out/
 traces/
 frontend/node_modules/
+.env

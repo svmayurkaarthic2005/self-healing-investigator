@@ -66,6 +66,10 @@ $env:GROQ_API_KEY = "<your key>"
 .venv\Scripts\python run.py incidents/sql_bug
 ```
 
+Or put `INVESTIGATOR_MODEL=groq` and `GROQ_API_KEY=<your key>` on two lines of a file named `.env` in this folder.
+Git ignores it, `run.py` and `web.py` read it, and a variable already set in the shell wins. The key is stored there as
+plain text.
+
 It uses `openai/gpt-oss-20b` at low reasoning effort. `INVESTIGATOR_GROQ_MODEL` picks another model, for example
 `openai/gpt-oss-120b`, and `INVESTIGATOR_GROQ_EFFORT` sets `low`, `medium` or `high` (tried only with gpt-oss names in
 mind). The model still only words the summary and orders equal candidates, so this changes no verdict or confidence. We have checked the

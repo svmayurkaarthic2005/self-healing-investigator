@@ -19,7 +19,7 @@ from pathlib import Path
 
 from agent.decision import WORDS, digest
 from agent.mask import mask
-from agent.model import groq
+from agent.model import groq, load_env
 from agent.report import OUT, STATUS, explain
 
 ROOT = Path(__file__).resolve().parent
@@ -301,6 +301,7 @@ def main():
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--export", action="store_true", help="write a read-only copy of the page to out/site and stop")
     args = p.parse_args()
+    load_env()
     if not (DIST / "index.html").is_file():
         sys.exit("frontend/dist is missing. In frontend/, run: npm install, then npm run build")
     if args.export:

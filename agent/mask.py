@@ -25,7 +25,7 @@ _LABELLED = "".join(rf"(?<!(?<![A-Za-z]){word}[ =:#])(?<!(?<![A-Za-z]){word}[=:]
 # ponytail: pattern list only; a bare secret with no known prefix or "name=" gets through.
 _RULES = [
     ("private_key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", ""),
-    ("password", r"(\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:)(?!\[MASKED)[^\s/]+(?=@)", r"\1"),
+    ("password", r"(://[^\s/:@]*:)(?!\[MASKED)[^\s/]+(?=@)", r"\1"),
     ("api_key", r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{10,}|AKIA[0-9A-Z]{8,})", ""),
     ("token", r"(\bBearer\s+)(?!\[MASKED)[A-Za-z0-9._~+/=-]+", r"\1"),
     ("token", r"\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+", ""),  # a JSON web token, named or not
@@ -35,7 +35,7 @@ _RULES = [
     ("token", rf"""((?i:{NAMES['token']})(?:\\*["'])?\s*[=:]\s*)""" + _VALUE, r"\1"),
     # a bare "key:" is left alone: "primary key: customer_id" names a column
     ("key", rf"""((?i:key)\s*=\s*|(?i:{NAMES['key']})(?:\\*["'])?\s*[=:]\s*)""" + _VALUE, r"\1"),
-    ("email", r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", ""),
+    ("email", r"[\w.+-]+(@[\w-]+(?:\.[\w-]+)+)?", ""),
     # a leading + or a 3-3-4 layout; timestamps and plain numbers have neither
     ("phone", r"(?<![\w:.+-])(?:\+\d[\d ()-]{7,}\d|(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4})(?![\w-])", ""),
     # ten digits starting 6 to 9, the Indian mobile layout. An unlabelled count or id of that shape is hidden too.
@@ -62,6 +62,10 @@ def _closed_up(kind):
     return new
 
 
+_SCHEME = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+.-")
+_SCHEME_START = re.compile(r"\b[A-Za-z]")
+
+
 def mask(text, counts=None, code=False):
     """Replace sensitive parts of text with [MASKED:<kind>], adding to counts[kind]."""
     for kind, pattern, keep in _RULES:
@@ -69,7 +73,26 @@ def mask(text, counts=None, code=False):
         if code and _VALUE in pattern:  # in SQL, "a_key = b.a_key" is a join; only a quoted literal is a secret
             pattern = pattern.replace(_VALUE, rf"""(?![eE]?["']\[MASKED|\$\w*\$\[MASKED)(?P<lit>(?s:{SQL_LITERAL})(?:(?![\w'"\\])|[^\n]*)|(?:[eE]?["']|\$(?:[A-Za-z_]\w*)?\$)[^\n]*)""")
             new = _keep_quotes(kind)
-        text, n = re.subn(pattern, new, text)
+        if kind == "email":  # matches a whole run even with no "@" after it, so a long run is not read over and over
+            found = []
+            text = re.sub(pattern, lambda hit: (found.append(1) or "[MASKED:email]") if hit[1] else hit[0], text)
+            n = len(found)
+        elif pattern.startswith("(://"):  # a password in a link: found at "://", then the scheme is looked for behind
+            found = []
+
+            def link(hit):
+                start = hit.start()
+                while start and hit.string[start - 1] in _SCHEME:
+                    start -= 1
+                if not _SCHEME_START.search(hit.string, start, hit.start()):
+                    return hit[0]
+                found.append(1)
+                return f"{hit[1]}[MASKED:password]"
+
+            text = re.sub(pattern, link, text)
+            n = len(found)
+        else:
+            text, n = re.subn(pattern, new, text)
         if n and counts is not None:
             counts[kind] = counts.get(kind, 0) + n
     return text

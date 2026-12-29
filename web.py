@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -28,6 +29,8 @@ ONE_AT_A_TIME = threading.Lock()  # two runs would write the same files in out/
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
 APP_POLICY = "default-src 'self'; frame-ancestors 'none'"
 REPORT_POLICY = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"
+# what a report can be downloaded as, by the ending asked for: the report, the approval package, the trace
+DOWNLOADS = {".html": "text/html", ".json": "application/json", ".trace.jsonl": "text/plain"}
 
 
 class Refused(Exception):
@@ -41,6 +44,22 @@ def incidents():
             if p.is_dir() and not p.name.startswith(".")}
 
 
+def lineage_complete(package, nodes):
+    """Is the lineage declared complete for every box in the picture? Only then is "nothing else" a fact."""
+    return all(package["coverage"].get(n["name"], {}).get("lineage") == "complete" for n in nodes)
+
+
+def numbers(package, winner):
+    """The alerted number now, with the blamed change undone in the sample replay, and the range it should be in."""
+    reverts = package["replay"].get("reverts", []) if winner else []
+    undone = next((e for e in reverts if e["candidate"] == winner["id"] and e["status"] == "confirmed"), None)
+    if not undone:
+        return None
+    metric = undone["metric"]
+    return {"metric": metric, "now": package["replay"]["baselines"]["bad"]["replayed"].get(metric),
+            "reverted": undone["replayed"][metric], "range": undone["expected_range"]}
+
+
 def first_screen(package):
     """The diagnosis and its evidence, picked from the package the way the report's first screen picks them."""
     records = {r["id"]: r for r in package["evidence_records"]}
@@ -51,8 +70,10 @@ def first_screen(package):
         "what_broke": chain[0],
         "why": chain[1] if winner else None,
         "explanation": explain(winner, records, package["replay"]) if winner else None,
+        "numbers": numbers(package, winner),
         "change": package["proposed_change"]["description"],
         "risk": package["proposed_change"].get("risk_level"),  # absent in a report written before there was one
+        "domain": package.get("failure_domain", {}).get("domain"),
         "summary": package["summary"],
         "summary_source": package["summary_source"],
         "missing": package["missing_evidence"],
@@ -82,6 +103,22 @@ def model_note(name):
         return None
 
 
+def steps(name):
+    """What each step of the run did, from its trace: time, files read and replays, hypotheses opened and closed."""
+    try:
+        lines = (ROOT / "traces" / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
+        return [{"step": r["step"], "seconds": r["seconds"], "tools": Counter(t["tool"] for t in r["tool_calls"]),
+                 "opened": r.get("opened", []), "closed": r.get("closed", [])}
+                for r in map(json.loads, lines) if "step" in r]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def saved(name, ending):
+    """The file behind a download of this report, by the ending asked for."""
+    return ROOT / "traces" / f"{name}.jsonl" if ending == ".trace.jsonl" else OUT / f"{name}{ending}"
+
+
 def report(name):
     """What the page shows about out/<name>.json, or None. The file was masked when it was written."""
     try:
@@ -91,8 +128,10 @@ def report(name):
         shown["severity"] = {k: package["severity"][k] for k in ("lowest", "highest")}
         shown.update(first_screen(package))
         shown["graph"] = graph(package, shown["alert"]["component"])
+        shown["lineage_complete"] = lineage_complete(package, shown["graph"])
         shown["unavailable"] = sorted({source for sources in package["coverage"].values()
                                        for source, state in sources.items() if state == "missing"})
+        shown["steps"] = steps(name)
         shown["model_note"] = None if package["summary_source"] == "model" else model_note(name)
         shown["groups"], shown["written"] = package["grouping"]["of"], (OUT / f"{name}.json").stat().st_mtime_ns
     except (OSError, ValueError, KeyError, TypeError, IndexError):
@@ -174,8 +213,13 @@ def export(site):
     entries = reports()
     shutil.copytree(DIST, site, dirs_exist_ok=True)
     (site / "reports").mkdir(exist_ok=True)
+    page = site / "index.html"  # marked, so the page reads state.json and never asks for a server
+    page.write_text(page.read_text(encoding="utf-8").replace("</head>", '<meta name="static-copy"></head>'),
+                    encoding="utf-8", newline="\n")
     for entry in entries:
-        shutil.copyfile(OUT / f"{entry['name']}.html", site / "reports" / f"{entry['name']}.html")
+        for ending in DOWNLOADS:
+            if (file := saved(entry["name"], ending)).is_file():
+                shutil.copyfile(file, site / "reports" / f"{entry['name']}{ending}")
     found = [e for e in entries if e["verdict"] == "root_cause_found"] or entries
     start = max(found, key=lambda e: len(e["graph"]), default=None)  # open on the one with most to see
     state = {"demo": True, "token": "", "groq": False, "incidents": list(incidents()), "reports": entries,
@@ -214,9 +258,10 @@ class Handler(BaseHTTPRequestHandler):
                                       "reports": reports(), "groq": groq()})
             if path.startswith("/api/report/"):
                 return self.send(200, known(path.removeprefix("/api/report/")))
-            if path.startswith("/reports/") and path.endswith(".html"):
-                name = known(path.removeprefix("/reports/").removesuffix(".html"))["name"]
-                return self.send(200, (OUT / f"{name}.html").read_bytes(), "text/html", REPORT_POLICY)
+            for ending, kind in DOWNLOADS.items():
+                if path.startswith("/reports/") and path.endswith(ending):
+                    name = known(path.removeprefix("/reports/").removesuffix(ending))["name"]
+                    return self.send(200, saved(name, ending).read_bytes(), kind, REPORT_POLICY)
             files = {"/" + f.relative_to(DIST).as_posix(): f for f in DIST.rglob("*") if f.is_file()}
             file = files.get("/index.html" if path == "/" else path)  # only a listed file: no path is built
             if not file:

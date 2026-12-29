@@ -58,9 +58,9 @@ optional React page, served on `127.0.0.1` by `web.py`, only runs the `run.py` c
 - A change sharing exactly one word with the error is not blamed, and the report never says there is no change record.
 - An errors-only cause stays insufficient when the change history is missing; when lineage is missing and another
   component changed since the last good run; when a configuration change just before the failures names the limit
-  (timeout, resource errors); when a `permission` change precedes an access error; or when a change was set aside only
+  or access setting; when a `permission` change on it or on what it reads precedes an access error; or when a change was set aside only
   because its message calls it a comment or a reorder.
-- A false alarm is reported as medium. Severity and failure domain are also rules: see [SPEC.md](SPEC.md) section 16.
+- An outage starts where it was logged, if the run error names it. A false alarm is reported as medium. Severity and failure domain are also rules: see [SPEC.md](SPEC.md) section 16.
 
 **Replay** loads the CSVs into an in-memory DuckDB, then turns external access off and locks it. Old SQL must
 reproduce the last good run and new SQL the failing run (rows and nulls exact, total within 0.001 percent, failures by
@@ -82,7 +82,7 @@ are classed `generic`, under the same rules; with no change to blame, the propos
 | `class`, `pattern` | the name, also the failure domain; a regular expression matched against ERROR and WARN lines and failed runs |
 | `standalone` | true: matching errors can be a cause with no change record |
 | `check`, `external_type` | optional: what to inspect, and `wait` or `escalate` for the proposal |
-| `limit` | optional: words naming the limit these errors report; a config change naming one blocks an errors-only answer |
+| `limit` | optional: words naming the setting behind these errors; a config change naming one blocks an errors-only answer |
 
 To add one, follow [docs/ADDING_A_CLASS.md](docs/ADDING_A_CLASS.md). The first match wins; keep the `default` row.
 
@@ -129,8 +129,8 @@ fully right, against 2 for the model alone. No person outside the team has writt
 **Linking a change to an error is word matching.**
 - The direction of a change is not read. Raising a memory limit that is then exceeded is blamed on the raise, at
   medium confidence.
-- A change worded differently from its error is missed. Only permission and named-limit changes are held back, so a
-  role removed by a `config` change can still read as a fault with no change, at medium: confidently wrong.
+- A change worded differently from its error is missed. Only permissions and listed settings are held back, so
+  another can read as a fault with no change, at medium: confidently wrong.
 - A commit summary saying "comment" or "reorder" rules out a change when the bundle has no old and new files.
 - Two unrelated errors of the same class on one component can reach medium.
 
@@ -144,7 +144,7 @@ fully right, against 2 for the model alone. No person outside the team has writt
 **Replay does not prove a revert is safe.** It runs small sample data in DuckDB, not production. Only the alerted
 number has to return to range; lost rows or new nulls are shown to the reviewer but do not change the verdict. Only
 SQL is replayed: configuration, permission, infrastructure and code fixes are never tried. It runs the masked SQL, so
-a query depending on a masked value is usually rejected, and a timed-out revert counts as refuted.
+a query depending on a masked value is usually rejected, and a timed-out revert is not run.
 
 **Personal data in sample rows** is hidden by column name and by shape. All text is hidden, as are birth and
 identity columns, numbers of nine digits or more outside count and total columns, and dates over 10 years before the
@@ -153,8 +153,7 @@ salaries. A column named like a count or total shows whatever number it holds.
 
 **Other.**
 - Masking is a pattern list: a secret with no known prefix or field name gets through.
-- "Last good run", the run behind an alert and weekday false alarms are heuristics with no tolerance for noise. A
-  successful run with no value for the alerted metric counts as good.
+- "Last good run", the run behind an alert and weekday false alarms are heuristics with no tolerance for noise.
 - The model's prose can be wrong: the checks catch unknown numbers and names, not false statements.
 - **The incidents are made up**, by us, with tables under 1,000 rows. Nothing was tested on a real platform.
 - **Cut or not built:** live connectors (it reads a folder), applying or rolling back a change, replay of non-SQL

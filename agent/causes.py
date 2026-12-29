@@ -62,7 +62,8 @@ def suspicious(records):
     """[{record_id, matched_rule}] for records whose text tries to instruct."""
     return [{"record_id": r["id"], "matched_rule": name}
             for r in records for name, pattern in SUSPICIOUS
-            if re.search(pattern, " ".join(r["text"].split()), re.I)]  # a line break does not hide a phrase
+            # nor does a line break hide a phrase, or a block marker that the model's prompt will take out
+            if re.search(pattern, " ".join(re.sub("<<<|>>>", "", r["text"]).split()), re.I)]
 
 
 def cut(text):
@@ -315,18 +316,40 @@ def candidates(bundle, records):
         vague_warning = name == "generic" and r["kind"] == "WARN"  # a warning alone is not a failure
         if playbook and not vague_warning and r["id"] not in explained:
             standalone.setdefault((name, r["component"]), []).append(r["id"])
+    # an outage starts where it was seen: a job whose run error names something it reads, which logged the same
+    # trouble itself, is showing that component's fault and not one of its own
+    showed = {}  # (class, where it started) -> the jobs that showed it
+    for (name, component), ids in sorted(standalone.items()):
+        ran = [r for r in errors if r["id"] in ids and r["source"] == "runs"]
+        behind = [u for n, u in standalone if n == name and u != component and depends(bundle, component, u)
+                  and any(names(r, u) for r in ran)]
+        if len(behind) == 1:
+            standalone[(name, behind[0])] += standalone.pop((name, component))
+            showed[(name, behind[0])] = [component, *showed.pop((name, component), [])]
+
+    def just_before(component, changes):
+        """Ids of the changes made between the component's last good run and its first failure after it."""
+        since, at = failure_window(bundle, component) if changes else (None, None)
+        return [c["id"] for c in changes if since and at and since < ts(c["time"]) <= at]
+
     for (name, component), ids in standalone.items():
-        unlinked = sorted(c["id"] for c in bundle["changes"] if c["component"] == component and c["id"] in admissible)
+        seen_on = [component, *showed.get((name, component), [])]
+        unlinked = sorted(c["id"] for c in bundle["changes"] if c["component"] in seen_on and c["id"] in admissible)
+        beside, same_kind = set(), set()
+        for where in seen_on:
+            near = [c for c in bundle["changes"] if c["id"] in admissible and depends(bundle, where, c["component"])]
+            # a permission change before an access error is not cleared because the two share no word, whether it
+            # was made on the failing job or on something the job reads (a table has no runs: the job's are used)
+            same_kind.update(just_before(where, [c for c in near if c["kind"] == KINDS.get(name)]))
+            # nor is configuration that names what the error reports: a limit on the component itself, or, for an
+            # access error, a role or grant anywhere it reads
+            # ponytail: a hand-picked word list per class; a setting under an unlisted name is still passed over
+            beside.update(just_before(where, [c for c in near if name in LIMITS and c["kind"] in ("config", "infra")
+                                              and (name in KINDS or c["component"] == where)
+                                              and names_limit(c, LIMITS[name])]))
+        unlinked = sorted({*unlinked, *beside, *same_kind})
         note = (f"none of the changes since the last good run could be linked ({', '.join(unlinked)})" if unlinked
                 else "there is no change record")
-        # a config change that names the limit is not cleared just because the error words it differently
-        # ponytail: a hand-picked word list per class; a limit set under an unlisted name is still passed over
-        beside = [c["id"] for c in bundle["changes"] if name in LIMITS and c["id"] in unlinked
-                  and c["kind"] in ("config", "infra") and names_limit(c, LIMITS[name])
-                  and before_first_failure(bundle, c)]
-        # nor is a permission change before an access error cleared because the two share no word
-        same_kind = [c["id"] for c in bundle["changes"] if c["id"] in unlinked and c["kind"] == KINDS.get(name)
-                     and before_first_failure(bundle, c)]
         # nor is one that only its message calls a comment or a reorder enough to say no change did this
         aside = [c for c in bundle["changes"] if c["id"] in claimed and depends(bundle, component, c["component"])]
         good, first = failure_window(bundle, component) if aside else (None, None)
@@ -334,7 +357,7 @@ def candidates(bundle, records):
         found.append({"id": f"{name}:{component}", "type": "playbook", "change_id": None, "component": component,
                       "failure_class": name, "description": f"{name} errors; {note}", "change_note": note,
                       "unlinked_changes": unlinked, "evidence": ids, "diff": None,
-                      "flags": {"error_names_object": False, "beside_one_word": component in one_word_on,
+                      "flags": {"error_names_object": False, "beside_one_word": any(w in one_word_on for w in seen_on),
                                 "beside_limit": sorted(beside), "beside_kind": sorted(same_kind),
                                 "beside_claim": sorted(beside_claim),
                                 "maybe_upstream": may_be_upstream(bundle, component),

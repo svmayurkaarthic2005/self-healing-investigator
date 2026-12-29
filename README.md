@@ -115,14 +115,14 @@ built on. It only reads, and it shows what the export records, not what brought 
 .venv/bin/python web.py              Linux and macOS, after run_all.sh
 ```
 
-Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/`, investigates one, draws what sits downstream of the fault, lets you download the report, links each cited record into
+Open `http://127.0.0.1:8765`. It lists the incidents in `incidents/` (searchable, and filtered by verdict), investigates one, draws what sits downstream of the fault, lets you download the report, the approval package and the trace, lists what each step did, links each cited record into
 the report, and records approve, reject, investigate and further rounds. Every action is a `run.py` command, so the
 rules and the approval gate are the same as in the terminal. It listens on this machine only, and refuses requests
 that do not come from its own page. It does not check who you are.
 
 The page is a React app in [frontend/](frontend/). Its built files are committed, so Node is needed only to change it
 (`npm ci`, then `npm run build`, in `frontend/`). `npm test` there checks that the page never
-rounds a number.
+rounds a number, and what the search and filter keep.
 
 ## Run on a new bundle
 
@@ -350,6 +350,27 @@ good run, errors alone are `insufficient`. So that run is no longer unseen. The 
 confident_wrong: only that one run changed, and with nothing hidden it is still 1 of 4. This shows that the rule fixes
 the failure it was written for, not that it helps on other incidents.
 
+**Six more, on frozen code.** Later on 2026-12-29 ChatGPT, in a temporary chat, wrote six further incidents of kinds we
+asked for, told to read only the [bundle format](docs/incident_format.md) from this repository. They were scored before
+any change to the code. With nothing hidden the agent got **0 of the 6 fully right** (verdict, change and first
+component together). Over the 30 runs it had 0 correct, 23 correct_abstain, 4 unexplained_abstain, 1 confident_wrong and
+2 other. The baseline was not run on them.
+
+| incident | what happened with nothing hidden |
+|---|---|
+| `settlement_filter_regression` | abstained: its own last successful run (230) is already outside the expected range (380 to 410) |
+| `warehouse_reader_permission_loss` | confidently wrong: said no change caused a permission error, though a revoke on the table the job reads came first |
+| `partner_gateway_rate_limit` | right verdict, but named the job and not the API as where it started |
+| `holiday_signup_threshold_false_positive` | abstained: the alert used a weekday threshold on a holiday, which no rule reads |
+| `campaign_impressions_missing_evidence` | right verdict, but named a starting component where the answer has none |
+| `order_ingestion_filter_with_sort_red_herring` | abstained: the cause was a config change, which cannot be replayed |
+
+We then fixed the permission case: an access change on anything the job reads now holds the answer at `insufficient`.
+Scored again, the confident wrong run became an unexplained abstention and nothing else in those counts changed, so it
+is still 0 of 6. Two further general rules, added afterwards, changed no count: a role or credential edited as
+configuration holds the answer back, and an outage starts at the service that logged it when the job's error names it.
+These six are no longer unseen.
+
 How to read this honestly:
 
 - **"Claims without evidence" checks the ids only.** It counts claims that cite no record or an unknown one, not
@@ -366,7 +387,7 @@ How to read this honestly:
 
 ## Limits
 
-- Synthetic incidents, made by us except the four another AI model wrote. None comes from a real platform.
+- Synthetic incidents, made by us except the ten that AI models wrote. None comes from a real platform.
 - The ten original incidents give no criticality or SLA, so their severity is `unassessed`, could be SEV1. The six
   added later give both.
 - A time limit cut by a config change is not linked to the timeout it causes. `stalled_load` is now reported as

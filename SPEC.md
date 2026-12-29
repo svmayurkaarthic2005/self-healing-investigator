@@ -149,7 +149,8 @@ insufficient when the change history is missing.
 A record is admissible only from the alert component or upstream of it, after that component's last good run.
 Readings used by the code:
 
-- The last good run is never the component's latest run, nor a run showing a wrong value where the signal appears.
+- The last good run is never the component's latest run, nor a run showing a wrong value, or none, where the signal
+  appears.
 - Runs and changes must be no later than the failing run; log lines no later than the alert.
 - Failed runs and ERROR, WARN, CRITICAL or FATAL lines can name a changed object, and only from the changed
   component or one that depends on it. Only a runs record raises confidence: log text can be forged. An unmatched
@@ -159,9 +160,14 @@ Readings used by the code:
   or code change whose summary says comment or reorder is harmless.
 - The alert itself is an evidence record with source `alert`.
 - A winner with no change record proposes investigating its errors, never reverting a change.
-- A playbook row may give `limit`, the words that name the limit its errors report. Its errors-only candidate is
-  `insufficient` when a config or infra change to the same component, made between the last successful run and the
+- A playbook row may give `limit`, the words that name the setting behind its errors: a limit, or for access errors a
+  role or credential. Its errors-only candidate is
+  `insufficient` when a config or infra change to the same component (for access errors, or one it depends on), made between the last successful run and the
   first failure, names one of those words in its summary or object. Those changes are listed as missing evidence.
+- A playbook row may give `change_kind`. Its errors-only candidate is `insufficient` when a change of that kind, to the
+  component or anything it depends on, was made between the component's last successful run and the first failure.
+- Where a failed run's error names a component it depends on, and that component's own log shows the same class, the
+  two are one errors-only candidate on that component. Changes beside either of them hold it back.
 - A false alarm is reported with confidence `medium`.
 
 ## 12. Replay
@@ -174,7 +180,8 @@ external access is disabled and the configuration locked. Bundle SQL must be a s
 - Baselines: old SQL against the last good run, new SQL against the failing run. Rows and nulls exact, total within
   0.001 percent, failures by category and column. A mismatch gives `replay_rejected`, and no replay evidence.
 - A reverted candidate is `confirmed` if the result succeeds, is inside `expected_range` and differs from the bad
-  baseline; otherwise `refuted`. A candidate with no SQL to revert is `not_run`. One replay is stopped after 30 seconds.
+  baseline; otherwise `refuted`. A candidate with no SQL to revert is `not_run`. One replay is stopped after 30 seconds,
+  and a revert stopped for time is `not_run`, not `refuted`.
 - CSV cells are not masked, so that joins still work. Counts, totals, column names, masked error text and, for
   `measured_impact`, up to five sample rows each of added, removed and changed leave replay. A sample row hides all
   text, columns named like personal, secret, birth or identity fields, numbers of 100,000,000 or more outside columns

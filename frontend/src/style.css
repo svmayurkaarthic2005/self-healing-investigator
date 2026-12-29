@@ -32,7 +32,11 @@ nav h2 { display: flex; justify-content: space-between; align-items: center; fon
          color: var(--ink); }
 .legend { list-style: none; margin: 0 0 0.75rem; padding: 0 0.5rem 0.75rem; border-bottom: 1px solid var(--line);
           display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.78rem; color: var(--muted); }
-.legend li { display: flex; align-items: center; gap: 0.5rem; }
+.legend button { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.15rem 0.3rem;
+                 border-color: transparent; font-size: inherit; color: inherit; text-align: left; }
+.legend button:hover { background: var(--soft); }
+.legend button[aria-pressed='true'] { background: #dfe8f6; border-color: var(--accent); color: var(--ink); }
+nav .search { width: 100%; margin-bottom: 0.6rem; }
 .legend .count { margin-left: auto; }
 .mark { flex: none; display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%;
         font-size: 0.68rem; font-weight: 700; background: var(--soft); color: var(--muted); }
@@ -105,24 +109,14 @@ textarea { resize: vertical; }
 .summary .gap { font-size: 0.85rem; color: var(--warn); margin: -0.4rem 0 0.75rem; }
 dd.waiting { color: var(--warn); }
 
-.columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr); gap: 1rem; align-items: start; }
+.columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
 @media (max-width: 780px) { .columns { grid-template-columns: 1fr; } }
 .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.25rem; }
-.change { margin-top: 0.9rem; padding: 0.7rem 0.85rem; background: var(--soft); border: 1px solid var(--line);
-          border-radius: 8px; overflow-wrap: anywhere; }
-.model { margin-top: 0.75rem; padding: 0.6rem 0.85rem; border-left: 3px solid var(--accent); background: var(--soft); }
-.model h3 { margin-top: 0; }
-.model p { margin: 0; }
-.change h3 { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0; }
-.change p { margin: 0; }
 .badge { padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--bad); color: #fff; font-size: 0.72rem;
          white-space: nowrap; }
 details { margin: 0.8rem 0; }
 summary { cursor: pointer; font-weight: 600; }
-.decision { border: 2px solid var(--ink); display: flex; flex-direction: column; gap: 0.6rem; align-items: stretch;
-            position: sticky; top: 1rem; }
-/* stacked, or too short a window to hold it: it scrolls with the page */
-@media (max-width: 780px), (max-height: 620px) { .decision { position: static; } }
+.decision { border: 2px solid var(--ink); display: flex; flex-direction: column; gap: 0.6rem; align-items: stretch; }
 .decision label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; font-weight: 600; }
 .decision label input, .decision label textarea { font-weight: 400; }
 .decision .row { display: flex; gap: 0.5rem; }
@@ -146,6 +140,7 @@ iframe { width: 100%; height: 75vh; border: 1px solid var(--line); border-radius
   nav { display: flex; gap: 0.3rem; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line);
         position: static; height: auto; padding: 0.6rem; }
   nav h2, .legend { display: none; }
+  nav .search { flex: none; width: 11rem; margin: 0; }
   nav .item { flex: none; width: auto; margin: 0; border-color: var(--line); }
 }
 
@@ -180,3 +175,20 @@ iframe { width: 100%; height: 75vh; border: 1px solid var(--line); border-radius
 /* the line that says this is a stored copy */
 header .demo { flex-basis: 100%; font-size: 0.85rem; }
 header .demo a { color: inherit; }
+
+.proof { align-items: center; margin: 0.5rem 0 0.7rem; }
+.proof > span { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.fix h2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.5rem; margin: 0.8rem 0 0; }
+.numbers div { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 0.45rem 0.6rem; }
+.numbers dt { font-size: 0.75rem; color: var(--muted); }
+.numbers dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.numbers .bad { color: var(--bad); }
+.numbers .ok { color: var(--ok); }
+.decision label, .decision .row, .decision > button { max-width: 36rem; }
+.button.quiet { border-color: var(--line); color: var(--muted); }
+.steps { margin: 0.6rem 0 0; padding-left: 1.2rem; }
+.steps li { margin-bottom: 0.6rem; }
+.steps p { margin: 0.15rem 0 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+details.card { margin: 0; }
+details.card iframe { margin-top: 0.8rem; }

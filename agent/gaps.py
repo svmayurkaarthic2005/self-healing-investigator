@@ -34,11 +34,11 @@ def gaps(coverage, ranked, why_no_replay=None):
     missing += [f"something that confirms or rules out {c['change_id']}: it shares only one word "
                 f"({c['shared_words'][0]}) with the failed run's error"
                 for c in ranked if c["flags"].get("one_word") and c["confidence"] == "insufficient"]
-    missing += [f"something that confirms or rules out {i}: it changed a limit in the configuration of {c['component']} "
-                f"before this {c['failure_class']} error, and no wording links the two"
+    missing += [f"something that confirms or rules out {i}: it changed configuration that bears on this "
+                f"{c['failure_class']} error before it, at {c['component']} or close to it, and no wording links the two"
                 for c in ranked for i in c["flags"].get("beside_limit", [])]
-    missing += [f"something that confirms or rules out {i}: it is a permission change to {c['component']} before this "
-                f"{c['failure_class']} error, and no wording links the two"
+    missing += [f"something that confirms or rules out {i}: it is a permission change to {c['component']} or to "
+                f"something it reads, before this {c['failure_class']} error, and no wording links the two"
                 for c in ranked for i in c["flags"].get("beside_kind", [])]
     missing += [f"something that confirms {i} changed no behaviour: only its message says so"
                 for c in ranked for i in c["flags"].get("beside_claim", [])]

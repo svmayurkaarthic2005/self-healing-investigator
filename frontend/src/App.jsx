@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { plain } from './plain.js'
+import { grouped, matching, nothingBelow, plain, severity, strongest, work } from './plain.js'
 
 const SOURCES = ['logs', 'runs', 'changes', 'lineage']
 const VERDICT = { root_cause_found: 'Root cause found', insufficient_evidence: 'Insufficient evidence',
@@ -7,11 +7,6 @@ const VERDICT = { root_cause_found: 'Root cause found', insufficient_evidence: '
 // a shape beside each verdict, so it does not rest on colour alone
 const ICON = { root_cause_found: '●', insufficient_evidence: '?', false_alarm: '✓', none: '○' }
 const folderOf = (report) => report.input_folder.split(/[\\/]/).pop()
-const severity = ({ lowest, highest }) => {
-  const word = (s) => (s === 'unassessed' ? 'Not assessed' : s)
-  if (lowest === highest) return word(lowest)
-  return lowest === 'unassessed' ? `Not assessed (could be ${highest})` : `${lowest} to ${highest}`
-}
 const KIND = { alert: 'Alert', runs: 'Run', changes: 'Change', logs: 'Log', replay: 'Replay', lineage: 'Lineage',
                downstream_logs: 'Log', downstream_runs: 'Run' }
 
@@ -28,7 +23,7 @@ function useNarrow() {
 }
 
 // one column per step downstream, with a line from each box to the one that feeds it
-function Graph({ nodes, found, blind }) {
+function Graph({ nodes, found, blind, complete }) {
   const word = { origin: found ? 'fault starts here' : 'start, cause not confirmed',
                  observed: 'failure seen', possible: 'may be affected' }
   const narrow = useNarrow()
@@ -46,16 +41,13 @@ function Graph({ nodes, found, blind }) {
     : `M ${from.x + 180} ${from.y + 25} L ${to.x} ${to.y + 25}`
   // one box with no arrows says less than the sentence does
   if (nodes.length === 1) {
-    return (
-      <p className="card graph">
-        <strong>What it affects:</strong> {blind ? 'lineage was not available, so what depends on '
-          : 'nothing depends on '}<code>{nodes[0].name}</code>{blind ? ' is unknown.' : ' downstream.'}
-      </p>
-    )
+    const [before, after] = nothingBelow(blind, complete)
+    return <p className="card graph"><strong>What it affects:</strong> {before}<code>{nodes[0].name}</code>{after}</p>
   }
   return (
     <section className="card graph">
       <h2>What it affects</h2>
+      {!complete && <p className="small">Lineage is not declared complete here, so more may be affected.</p>}
       <div>
         {/* shrinks to fit, but only to three quarters; a longer chain scrolls so the names stay readable */}
         <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', maxWidth: width, minWidth: width * 0.75 }}>
@@ -81,6 +73,11 @@ function Graph({ nodes, found, blind }) {
   )
 }
 
+// the category the rules gave it, such as "connectivity permission"
+const typeOf = (report) => (report.domain && report.domain !== 'unknown' ? report.domain.replaceAll('_', ' ') : 'not classified')
+
+const say = (x) => (x == null ? 'job failed' : grouped(String(x))) // a number is never rounded
+
 export default function App() {
   const [state, setState] = useState(null)
   const [incident, setIncident] = useState(null)
@@ -90,11 +87,14 @@ export default function App() {
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState(null)
   const [by, setBy] = useState('')
+  const [query, setQuery] = useState('')
+  const [only, setOnly] = useState(null) // the one verdict the list is narrowed to
   const frame = useRef(null)
+  const full = useRef(null)
 
   async function refresh() {
-    let answer = await fetch('api/state')
-    if (answer.status === 404) answer = await fetch('state.json') // a static copy: stored results and no server
+    // a static copy marks itself: it has stored results and no server to ask
+    const answer = await fetch(document.querySelector('meta[name="static-copy"]') ? 'state.json' : 'api/state')
     setState(await answer.json())
   }
 
@@ -135,6 +135,12 @@ export default function App() {
   const mine = reportsOf(current)
   const report = mine.find((r) => r.name === picked) ?? latest(mine)
   const verdictOf = (name) => latest(reportsOf(name))?.verdict ?? 'none'
+  const rows = state.incidents.map((name) => {
+    const found = latest(reportsOf(name))
+    const text = found ? `${found.alert.component} ${typeOf(found)} ${found.what_broke.claim} ${found.why?.claim ?? ''} ${found.change}` : ''
+    return { name, verdict: verdictOf(name), text }
+  })
+  const shown = matching(rows, query, only)
 
   function choose(name) {
     setIncident(name)
@@ -145,9 +151,12 @@ export default function App() {
   function showEvidence(id) {
     const target = report.anchors[id]
     if (!target || !frame.current) return
-    frame.current.contentWindow.location.hash = ''
-    frame.current.contentWindow.location.hash = target
-    frame.current.scrollIntoView({ behavior: 'smooth' })
+    full.current.open = true
+    requestAnimationFrame(() => { // the frame has no size until its section is open
+      frame.current.contentWindow.location.hash = ''
+      frame.current.contentWindow.location.hash = target
+      frame.current.scrollIntoView({ behavior: 'smooth' })
+    })
   }
 
   const chips = (ids) => ids.map((id) => (
@@ -172,20 +181,24 @@ export default function App() {
 
       <nav aria-label="Incidents">
         <h2>Incidents <span className="count">{state.incidents.length}</span></h2>
-        {/* the key and the count of each verdict, so each row needs only its symbol and name */}
+        <input className="search" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+               placeholder="Search name or cause" aria-label="Search incidents" />
+        {/* the key and the count of each verdict; pressing one narrows the list to it */}
         <ul className="legend">
           {Object.keys(ICON).map((verdict) => {
             const count = state.incidents.filter((name) => verdictOf(name) === verdict).length
             return count > 0 && (
               <li key={verdict}>
-                <span className={`mark ${verdict}`} aria-hidden="true">{ICON[verdict]}</span>
-                {VERDICT[verdict]} <span className="count">{count}</span>
+                <button aria-pressed={only === verdict} onClick={() => setOnly(only === verdict ? null : verdict)}>
+                  <span className={`mark ${verdict}`} aria-hidden="true">{ICON[verdict]}</span>
+                  {VERDICT[verdict]} <span className="count">{count}</span>
+                </button>
               </li>
             )
           })}
         </ul>
-        {state.incidents.map((name) => {
-          const verdict = verdictOf(name)
+        {shown.length === 0 && <p className="small">No incident matches.</p>}
+        {shown.map(({ name, verdict }) => {
           return (
             <button key={name} className={name === current ? 'item active' : 'item'} onClick={() => choose(name)}
                     title={VERDICT[verdict]} aria-current={name === current || undefined}>
@@ -220,6 +233,10 @@ export default function App() {
                 Download report
               </a>
             )}
+            {report && [['json', 'Package (JSON)'], ['trace.jsonl', 'Trace']].map(([ending, label]) => (
+              <a key={ending} className="button quiet" href={`reports/${report.name}.${ending}`}
+                 download={`${report.name}.${ending}`}>{label}</a>
+            ))}
             {!state.demo && (
               <button className="primary" disabled={!!busy}
                       onClick={() => act('Investigating', '/api/run', { incident: current, model, hide })}>
@@ -254,12 +271,16 @@ export default function App() {
               <p className="what">
                 Alert on <code>{report.alert.component}</code>: {plain(report.alert.text)}
               </p>
+              {report.why && (
+                <p className="ids proof"><span>Evidence</span> {chips(strongest(report.why.evidence, report.kinds))}</p>
+              )}
               {report.unavailable.length > 0 && (
                 <p className="gap">Investigated without complete evidence. Missing: {report.unavailable.join(', ')}.</p>
               )}
               <dl>
                 <div><dt>Confidence</dt><dd>{report.confidence}</dd><small>set by code rules, not the model</small></div>
-                <div><dt>Severity</dt><dd>{severity(report.severity)}</dd></div>
+                <div><dt>Severity</dt><dd>{severity(report.severity)[0]}</dd><small>{severity(report.severity)[1]}</small></div>
+                <div><dt>Failure type</dt><dd>{typeOf(report)}</dd></div>
                 <div>
                   <dt>Decision</dt>
                   <dd className={report.decision ? '' : 'waiting'}>{report.status}</dd>
@@ -271,7 +292,8 @@ export default function App() {
 
             {report.graph.length > 0 && (
               <Graph nodes={report.graph} found={report.verdict === 'root_cause_found'}
-                     blind={report.unavailable.includes('lineage')} />
+                     blind={report.unavailable.includes('lineage')}
+                     complete={report.lineage_complete} />
             )}
 
             <div className="columns">
@@ -287,11 +309,6 @@ export default function App() {
                 )}
                 <h3>{report.why ? 'Supporting evidence' : 'Evidence'}</h3>
                 <p className="ids">{chips((report.why ?? report.what_broke).evidence)}</p>
-                <div className="change">
-                  <h3>Proposed change <span className="badge">NOT APPLIED</span></h3>
-                  <p>{plain(report.change)}</p>
-                  {report.risk && report.risk !== 'not rated' && <p className="small">Risk: {report.risk}</p>}
-                </div>
                 {report.missing.length > 0 && (
                   // the gaps are the answer when no cause is, so they start open then
                   <details key={report.name} open={report.verdict === 'insufficient_evidence'}>
@@ -302,9 +319,23 @@ export default function App() {
                 <p className="small">
                   Summary written by the {report.summary_source}.
                   {report.model_note && ` The model's text was not used: ${report.model_note}.`}
-                  {' '}Replay runs on sample data and does not show that a fix is safe.
                 </p>
               </section>
+
+              <section className="card fix">
+                <h2>{report.why ? 'Proposed fix' : 'Proposed next step'} <span className="badge">NOT APPLIED</span></h2>
+                <p>{plain(report.change)}</p>
+                {report.risk && report.risk !== 'not rated' && <p className="small">Risk: {report.risk}</p>}
+                {report.numbers && (
+                  <dl className="numbers">
+                    <div><dt>{report.numbers.metric} now</dt><dd className="bad">{say(report.numbers.now)}</dd></div>
+                    <div><dt>with the change undone</dt><dd className="ok">{say(report.numbers.reverted)}</dd></div>
+                    <div><dt>expected</dt><dd>{report.numbers.range.map(say).join(' to ')}</dd></div>
+                  </dl>
+                )}
+                {report.numbers && <p className="small">From a replay on sample data. It does not show the fix is safe.</p>}
+              </section>
+            </div>
 
               {state.demo ? (
                 <section className="card decision">
@@ -316,13 +347,27 @@ export default function App() {
                 <Decision key={report.name + report.sha} report={report} by={by} setBy={setBy} busy={busy} act={act}
                           model={model} answered={mine.some((r) => r.round > report.round)} />
               )}
-            </div>
 
-            <section>
-              <h2>Full report</h2>
+            {report.steps.length > 0 && (
+              <details className="card" key={`steps-${report.name}`}>
+                <summary>How it reached this: {report.steps.length} steps</summary>
+                <ol className="steps">
+                  {report.steps.map((s, i) => (
+                    <li key={i}>
+                      <strong>{s.step}</strong> <span className="small">{work(s.tools)}, {s.seconds} s</span>
+                      {s.opened.map((h) => <p key={`o${h.id}`}>Opened: {plain(h.about)}</p>)}
+                      {s.closed.map((h) => <p key={`c${h.id}`}><code>{h.id}</code> {h.outcome}: {plain(h.reason)}</p>)}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+
+            <details className="card" ref={full} key={`full-${report.name}`}>
+              <summary>Full report: timeline, every evidence record and the replay</summary>
               <iframe ref={frame} title="Full report" key={report.name + report.sha + report.status}
                       src={`reports/${report.name}.html`} />
-            </section>
+            </details>
           </>
         )}
       </main>

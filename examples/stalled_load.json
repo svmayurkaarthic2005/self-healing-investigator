@@ -194,7 +194,7 @@
   "missing_evidence": [
     "no run error names what evt-1101 changed",
     "replay of evt-1101 was not run: no candidate changes SQL held in the bundle",
-    "something that confirms or rules out chg-001: it changed a limit in the configuration of load_parcels before this pipeline_failure error, and no wording links the two"
+    "something that confirms or rules out chg-001: it changed configuration that bears on this pipeline_failure error before it, at load_parcels or close to it, and no wording links the two"
   ],
   "what_would_change_the_answer": [
     {
@@ -335,7 +335,7 @@
     "validation_steps": [
       "Ask the team that runs load_parcels (lineage records no owner) for this: no run error names what evt-1101 changed. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on load_parcels; the bundle has none.",
       "Ask the team that runs load_parcels (lineage records no owner) for this: replay of evt-1101 was not run: no candidate changes SQL held in the bundle. Start with `SELECT * FROM read_json_auto('changes.jsonl') ORDER BY time;`. Expected: a record that explains rows on load_parcels; the bundle has none.",
-      "Ask the team that runs load_parcels (lineage records no owner) for this: something that confirms or rules out chg-001: it changed a limit in the configuration of load_parcels before this pipeline_failure error, and no wording links the two. Start with `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'load_parcels' ORDER BY time DESC LIMIT 2;`. Expected: a record that explains rows on load_parcels; the bundle has none."
+      "Ask the team that runs load_parcels (lineage records no owner) for this: something that confirms or rules out chg-001: it changed configuration that bears on this pipeline_failure error before it, at load_parcels or close to it, and no wording links the two. Start with `SELECT * FROM read_json_auto('runs.jsonl') WHERE component = 'load_parcels' ORDER BY time DESC LIMIT 2;`. Expected: a record that explains rows on load_parcels; the bundle has none."
     ],
     "owner_action": "unknown: lineage records no owner for load_parcels; ask the team that runs it. Start with them."
   },

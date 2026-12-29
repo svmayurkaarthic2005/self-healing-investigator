@@ -181,7 +181,8 @@ def apply(package, all_components):
     # check what is actually sent, whatever file or field it came from
     if diff and suspicious([{"id": "diff", "text": re.sub(r"(?m)^[+ -]|--|/\*|\*/", " ", diff)}]):
         diff = None
-    if suspicious([{"id": "facts", "text": re.sub(r"\\[nrt]", " ", json.dumps(known))}]):
+    # unescaped, so any kind of space counts as one; names join words with "_", so that counts as a space too
+    if suspicious([{"id": "facts", "text": re.sub(r"\\[nrt]|_", " ", json.dumps(known, ensure_ascii=False))}]):
         return [{"model": name(), "prompt": None, "response": None, "prompt_eval_count": None, "eval_count": None,
                  "fallback": "not sent: a name in the facts reads as an instruction"}]
     cited = {i for c in package["candidates"] for i in c["evidence"]}

@@ -91,9 +91,17 @@ def execute(bundle, target, sqls, day):
                 if info["type"] == "table" and name in info["depends_on"]:
                     query(con, sqls[name], day, into=table)
 
-    timer = threading.Timer(TIME_LIMIT, con.interrupt)  # an interrupted query is a duckdb.Error below
-    timer.daemon = True
-    timer.start()
+    finished, timed_out = threading.Event(), threading.Event()
+
+    def watch():  # interrupt until the work ends: one that lands between two queries is lost
+        wait = TIME_LIMIT
+        while not finished.wait(wait):
+            timed_out.set()
+            con.interrupt()  # an interrupted query is a duckdb.Error below
+            wait = 0.2
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
     try:
         build(target)
         cursor = query(con, sqls[target], day)
@@ -105,10 +113,10 @@ def execute(bundle, target, sqls, day):
         return {"rows": len(rows), "nulls": {c: n for c, n in nulls.items() if n}, "total": round(float(total), 9),  # drops float noise only
                 "output": (columns, [tuple(map(plain, r)) for r in rows])}
     except (duckdb.Error, ValueError, TypeError) as e:
-        return {"error": describe(e)}
+        return {"error": describe(e), **({"timed_out": True} if timed_out.is_set() else {})}
     finally:
-        timer.cancel()
-        timer.join()  # never interrupt a closed connection
+        finished.set()
+        watcher.join()  # never interrupt a closed connection
         con.close()
 
 
@@ -292,6 +300,9 @@ def replay(bundle, records, found, kept=None):
         got = execute(bundle, target, {**new, **{c["component"]: c["old_text"] for c in mine}}, day)
         kept[candidate["id"]] = got.pop("output", None)
         entry["replayed"] = got
+        if got.get("timed_out"):  # says nothing about the change, for or against
+            entry["reason"] = f"replay did not finish within {TIME_LIMIT} seconds"
+            continue
         if "error" not in got and metric not in got:
             entry["reason"] = f"replay cannot measure {metric}"
             continue
